@@ -73,3 +73,14 @@
 - **Rejected:** treating a green run on the populated suite as proof that the empty-suite gate works. A separate run with no matching tests returned exit code 1. We also checked the rules with `codex execpolicy check`: dependency changes, commits, and ordinary branch pushes prompted for approval; the tested direct-to-`main` and force-push commands were forbidden. The README and permissions doc distinguish these command rules from sandbox restrictions and GitHub branch protection.
 
 > No model call was made by the app for this work. The provider and spending cap are still unset.
+
+## 2026-12-07 — PA#3 rules and data review before API contracts
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** review Role A's PA#3 tasks and the imported dataset, update the project rules, and require reading the data before writing API contracts.
+- **Kept:** the PA#3 guardrails in `AGENTS.md`: immutable published data and scorer, money only through `compute_cost`, tool identity from the session, profile text treated as data, backend-only keys, no names or emails in model prompts, Save before sharing, all three agent limits, and consistent run logs. `CLAUDE.md` already imports this rules file.
+- **Changed:** adapted the immutable-data rule to the actual files (`places.json`, `menu_items.json`, `travel_time_matrix.json`). At the user's request, added a contract prerequisite: read at least `data/README.md` and inspect the relevant files for types, IDs, relationships, opening hours and pricing. Inspection found string IDs such as `p001` and `p001-m1`, while the PA#2 contract requires positive integers; this needs an explicit compatibility decision before implementation. The data README also permits one-item attraction menus and says ticket prices are already included in menu items.
+- **Rejected:** no implementation or contract patch was proposed or rejected in this task. The existing contract and published data were left unchanged rather than resolving the ID mismatch during a rules-only change.
+- **Verification:** parsed all three JSON files: 150 unique places, 602 unique menu items with no orphan place references, and two complete 150-by-150 matrices. `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` all returned exit code 0; all 74 tests passed.
+
+> No model call was made by the app for this work. The provider, model, spending cap and cost per plan remain pending the team's choice.

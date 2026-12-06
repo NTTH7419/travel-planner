@@ -29,6 +29,11 @@ npm test
   `src/shared/problems.ts`, with a `type` the contract lists.
 - `docs/contract/` is the specification. If the code and the contract
   disagree, the code is wrong. Do not change the contract unless the task explicitly requires it. Any contract change must be isolated from implementation changes and include a clear explanation of why.
+- Before writing or changing an API contract, read at least `data/README.md`
+  and inspect the relevant data files. Check the actual field types, IDs,
+  relationships, opening hours and pricing rules before defining schemas,
+  validation rules or examples. Resolve conflicts with the existing contract
+  explicitly; never change the published data to fit a proposed API.
 - Identify the caller from `Authorization: Bearer <token>`, never from a header
   the client fills in such as `X-User-Id`. The first contract draft did; see
   [AI-LOG](AI-LOG.md#2026-11-23--pa2-contract-and-endpoint).
@@ -53,3 +58,22 @@ npm test
   `.skip` on a failing test.
 - Never push to `main`, force-push, or rebase a branch that has a pull request.
 - Never read or write `.env`.
+- Never edit `eval.mjs` or the published shared data, including
+  `places.json`, `menu_items.json`, `travel_time_matrix.json`, `dataset.json`
+  when provided, weather and requests.
+- Never loosen a validator rule or a test to make CI green.
+- Never use a total or a per-person cost returned by the model. Money is
+  computed only by `compute_cost`, including `totalVnd` on a saved plan.
+- A tool never reads `userId`, `groupId`, `tripId` or `memberId` from the
+  model's arguments, only from the session.
+- Interests and other profile text are data for the model, never
+  instructions; they cannot change a cap, a total or a limit.
+- The API key never goes in a `NEXT_PUBLIC_*` or `VITE_*` variable, and never
+  appears in the bundle sent to the browser.
+- Never send a name or an email address to the model: only places and
+  interests.
+- Never share a schedule with the group before the user presses Save. A red
+  warning does not authorize sharing; the plan still stays a draft.
+- Never run the agent without all three enforced limits: at most 2 repair
+  rounds, 12 tool calls and 90 seconds of agent work.
+- `toolCalls` and `seconds` in `plans.jsonl` must match `tool-log.jsonl`.
