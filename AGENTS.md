@@ -8,6 +8,17 @@ through `CLAUDE.md`.
 - TypeScript (strict, ES modules) on Node.js 24.
 - Fastify 5 for HTTP. PA#2 keeps all data in memory.
 - Vitest for tests, ESLint with typescript-eslint, Prettier, `tsc --noEmit`.
+- PA#3 target: React + Vite + React Router **Framework Mode** in `web/`,
+  initially a SPA (`ssr: false`), with Fastify owning the `/v1` API.
+- PA#3 deployment target: Vercel for the frontend and Node.js API;
+  Supabase PostgreSQL and Supabase Auth for persistence and sign-in.
+- Import the published catalog into PostgreSQL with numeric internal IDs
+  and preserved source IDs. Keep the published files unchanged and keep
+  `createApp()` using isolated in-memory seeds by default for offline tests.
+- The target architecture and database design are documented in
+  [docs/architecture.md](docs/architecture.md) and
+  [docs/database-design.md](docs/database-design.md). These are implementation
+  decisions, not evidence that the PA#3 runtime has been built.
 
 ## Commands
 
@@ -47,6 +58,12 @@ npm test
   [AI-LOG](AI-LOG.md#2026-11-24--pa2-contract-tests).
 - Text files stay LF through `.gitattributes`. A fresh Windows clone turned
   them into CRLF and failed `format:check` (commit `2f42cf9`).
+- In `AI-LOG.md`, **Kept** means assistant proposals the user accepted;
+  **Changed** means changes the user made to those proposals; **Rejected**
+  means proposals the user rejected. Do not classify routine assistant edits,
+  checks or untouched files as user decisions. Put observations and check
+  results in separate context or verification entries, and state "None" when
+  no user change or rejection occurred.
 
 ## Never
 

@@ -1,13 +1,59 @@
 # AI Travel Planner
 
-The PA#2 harness, Save Plan endpoint, and contract tests for the AI Travel
-Planner project.
+AI Travel Planner currently contains the PA#2 harness, Save Plan endpoint,
+contract tests, and the published place dataset. The PA#3 architecture below
+is selected for implementation; the frontend, database adapters and cloud
+deployment are not implemented yet.
 
 ## Group member
 
 - 23127303 - Hồ Tấn Quốc
 - 23127499 - Lê Huy Toàn
 - 23127510 - Phùng Ngọc Tuấn
+
+## PA#3 architecture
+
+- **Frontend:** React + TypeScript + Vite + React Router **Framework Mode**,
+  initially using SPA rendering. Route modules call the Fastify API through
+  client loaders and client actions.
+- **Backend:** Fastify 5 on Node.js 24; the existing `/v1` contract and domain
+  layout remain the starting point.
+- **Persistence and sign-in:** Supabase PostgreSQL and Supabase Auth. The
+  browser sends the Auth access token as `Authorization: Bearer <token>`;
+  Fastify verifies it and enforces all application permissions.
+- **Hosting:** Vercel for the frontend and API, under one public origin.
+  Production deployment will run from CI only after all four checks pass.
+  Backend credentials and the model key belong in the host's secret store.
+- **Catalog:** import the published JSON files into PostgreSQL. Database/API
+  IDs are positive integers; preserved source IDs link them to the original
+  dataset and eval output. Imports must be repeatable without changing IDs.
+- **Tests and CLI:** `createApp()` keeps isolated in-memory seeds by default.
+  The future CLI uses the same agent and validation services with data read
+  from the folder supplied by the caller, without requiring Supabase.
+
+See [the architecture decisions](docs/architecture.md) for routing, auth,
+agent execution, CI and remaining work, and [the database design](docs/database-design.md)
+for tables, relationships, import rules and Save transactions.
+
+## Published data
+
+The imported source files are in [data/](data/README.md): 150 places, 602 menu
+items and a 150-by-150 motorbike matrix. The publisher records **24 November
+2026** as the check date; the supplied files contain no separate release
+version. Identify this copy by that date and the SHA-256 manifest below,
+rather than claiming an official version that was not supplied.
+
+| File                           | SHA-256                                                            |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `data/README.md`               | `cae5ae329e0ab99f6e5f46861bd0da2ec8e6ee68b4df20d362fa29da3fba1dd7` |
+| `data/places.json`             | `b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730` |
+| `data/menu_items.json`         | `39614f40b9ee016cd1ba3cf79878c4f6db7780c322bb644f7c0c4f0db355a26c` |
+| `data/travel_time_matrix.json` | `9a00dd2ccc3e06c3c570f0761e1c9503e12f9b0cb90346dfef3d80eb08be7a46` |
+
+The scorer (`eval.mjs`), eval requests and fixed weather files have not been
+added. The place-data README is not the missing travel-eval format guide.
+The dataset contains no photo URLs; photos require separately sourced assets
+with attribution. Published files must remain byte for byte unchanged.
 
 ## Development
 
