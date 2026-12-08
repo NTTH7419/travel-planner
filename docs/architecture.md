@@ -7,6 +7,8 @@ Auth, with the web application deployed on Vercel.
 This is the implementation target. The repository still runs the PA#2
 in-memory API. New endpoint contracts must land separately before their
 implementation; this document does not change [the Save contract](contract/save-plan.md).
+The [places contract](contract/places.md) specifies catalog search, separate
+filter metadata and details, including price ranges and opening-time overlap.
 
 ## Frontend and routing
 
@@ -77,6 +79,10 @@ Keep the original published JSON and scorer in the repository unchanged.
 An explicit import operation verifies hashes, validates references, allocates
 numeric IDs and records source IDs, then commits the catalog atomically.
 Imports never run during request handling or server startup.
+Only complete places can be published: a non-null admission price, all seven
+weekday records and a nonempty priced menu are required. Zero prices and
+closed weekdays remain valid. Reject incomplete imports rather than expose
+candidate flags in the places API.
 
 Record schema changes as ordered SQL migrations under `migrations/` when
 implementation starts. Driver and optional query-builder packages will be

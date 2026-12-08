@@ -35,6 +35,11 @@ See [the architecture decisions](docs/architecture.md) for routing, auth,
 agent execution, CI and remaining work, and [the database design](docs/database-design.md)
 for tables, relationships, import rules and Save transactions.
 
+The [places API contract](docs/contract/places.md) defines authenticated
+search, separate filter metadata and details, with admission/menu price
+ranges and opening-time overlap. It is specified before implementation;
+the existing [Save Plan contract](docs/contract/save-plan.md) is unchanged.
+
 ## Published data
 
 The imported source files are in [data/](data/README.md): 150 places, 602 menu

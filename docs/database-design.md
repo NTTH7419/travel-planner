@@ -23,27 +23,37 @@ or a replacement for the API contracts.
 
 ## Catalog tables
 
-| Table                   | Columns and constraints                                                                                                                                                                                                                                                                                                                                                                |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dataset_versions`      | `id`, `label`, nullable `publisher_version`, `checked_at`, `imported_at`, unique `manifest_sha256`, `file_hashes jsonb`, `status` (`importing`/`ready`). The label must not pretend the check date is an official release version.                                                                                                                                                     |
-| `places`                | `id`, `dataset_version_id`, `source_id`, `name`, nullable `name_en`, `category`, `category_vi`, `district`, `address`, `lat`, `lon`, `coord_precision`, `description`, `indoor_outdoor`, nullable `ticket_price_vnd`, `price_level`, `typical_duration_min`, `hours_provided`, nullable `opening_hours_note`. Unique `(dataset_version_id, source_id)` and `(id, dataset_version_id)`. |
-| `place_opening_periods` | `place_id`, `weekday` (1=Monday through 7=Sunday), `period_no`, `opens_minute`, `closes_minute`. Primary key `(place_id, weekday, period_no)`; start is within the opening day and end is greater than start. Import validates nonoverlapping periods.                                                                                                                                 |
-| `menu_items`            | `id`, `dataset_version_id`, `source_id`, `place_id`, `name`, `kind`, `price_vnd`. Unique `(dataset_version_id, source_id)` and `(id, place_id)`. Composite place/version FK prevents a menu item belonging to another release.                                                                                                                                                         |
-| `place_interests`       | `place_id`, `interest_code`; composite primary key. Preserve the publisher's interest vocabulary.                                                                                                                                                                                                                                                                                      |
-| `place_sources`         | `id`, `place_id`, `url`, `covers text[]`; preserve source records from the JSON.                                                                                                                                                                                                                                                                                                       |
-| `place_photos`          | `id`, `place_id`, `url`, `attribution`, `license`, `sort_order`; separately sourced product assets, not invented dataset fields.                                                                                                                                                                                                                                                       |
-| `travel_times`          | `dataset_version_id`, `from_place_id`, `to_place_id`, `minutes`, `distance_m`; composite primary key on version/from/to and composite FKs to places in that version. Preserve `mode`, units, method, source and computation date in release metadata.                                                                                                                                  |
+| Table                   | Columns and constraints                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataset_versions`      | `id`, `label`, nullable `publisher_version`, `checked_at`, `imported_at`, unique `manifest_sha256`, `file_hashes jsonb`, `status` (`importing`/`ready`), `is_active` (at most one ready active release). The label must not pretend the check date is an official release version.                                                                                           |
+| `places`                | `id`, `dataset_version_id`, `source_id`, `name`, nullable `name_en`, `category`, `category_vi`, `district`, `address`, `lat`, `lon`, `coord_precision`, `description`, `indoor_outdoor`, `ticket_price_vnd` (NOT NULL, >= 0), `price_level`, `typical_duration_min`, nullable `opening_hours_note`. Unique `(dataset_version_id, source_id)` and `(id, dataset_version_id)`. |
+| `place_opening_days`    | `place_id`, `weekday` (1-7), `closed` (NOT NULL); composite primary key. Every published place has exactly seven day records.                                                                                                                                                                                                                                                |
+| `place_opening_periods` | `place_id`, `weekday` (1=Monday through 7=Sunday), `period_no`, `opens_minute`, `closes_minute`. Primary key `(place_id, weekday, period_no)` and FK to its opening day; start is within the opening day and end is greater than start. Import validates nonoverlapping periods.                                                                                             |
+| `menu_items`            | `id`, `dataset_version_id`, `source_id`, `place_id`, `name`, `kind`, `price_vnd`. Unique `(dataset_version_id, source_id)` and `(id, place_id)`. Composite place/version FK prevents a menu item belonging to another release.                                                                                                                                               |
+| `place_interests`       | `place_id`, `interest_code`; composite primary key. Preserve the publisher's interest vocabulary.                                                                                                                                                                                                                                                                            |
+| `place_sources`         | `id`, `place_id`, `url`, `covers text[]`; preserve source records from the JSON.                                                                                                                                                                                                                                                                                             |
+| `place_photos`          | `id`, `place_id`, `url`, `attribution`, `license`, `sort_order`; separately sourced product assets, not invented dataset fields.                                                                                                                                                                                                                                             |
+| `travel_times`          | `dataset_version_id`, `from_place_id`, `to_place_id`, `minutes`, `distance_m`; composite primary key on version/from/to and composite FKs to places in that version. Preserve `mode`, units, method, source and computation date in release metadata.                                                                                                                        |
 
 Retain all fields from the source, including nullable names/notes and source
 provenance. Check coordinates, enumerations, price level 1-4 and nonnegative
-integer prices/distances. Tickets priced at zero are valid. Missing ticket
-prices or hours must be distinguishable from free admission or a closed day;
-`hours_provided` distinguishes missing hours from empty weekday periods.
+integer prices/distances. Tickets priced at zero are valid. The user requires
+complete data at import: admission prices and menu prices are NOT NULL,
+every place has all seven opening-day records, and every place has at least
+one menu item. A closed day has zero periods; an open day has at least one.
+Enforce row-local checks and NOT NULL constraints in SQL, plus the cross-row
+day/menu cardinality checks at transaction completion and before marking a
+release ready. NOT NULL on a foreign key alone cannot guarantee a child row
+exists. Reject incomplete input atomically rather than publish a partial
+place or invent a price. Keep the published input files unchanged.
 
 Opening periods store `26:00` as 1560 minutes, attached to the weekday on
 which the place opens. A lookup after midnight considers both that day's
-periods and the previous day's spillover. Validate the complete stop interval,
-not merely its start, and never bridge a midday closure. See the
+periods and the previous day's spillover. Places search uses positive-duration
+overlap with the requested interval, including a range that crosses a midday
+closure. In contrast, the plan validator checks the complete scheduled stop
+and never bridges a closure. Full-day search still requires some opening on
+the selected day. See [the places contract](contract/places.md) and the
 [publisher's opening-hour rules](../data/README.md#đọc-giờ-mở-cửa).
 
 The matrix currently yields 22,500 directed rows, including 150 diagonal
@@ -51,10 +61,12 @@ rows. Diagonal time/distance is zero; different places can have zero distance
 and positive travel time. A-to-B need not equal B-to-A. Decode rows using
 `place_ids`, never the order of `places.json`.
 
-Candidate eligibility requires supplied opening hours, a supplied ticket
-price (zero allowed), and at least one menu item. Attraction menus with only
-one item are valid. `ticket_price_vnd` is for display/filtering; selected
-menu lines already include admission, so it must not be added again.
+All published places satisfy the structural candidate-data requirements;
+HTTP responses need no eligibility flag or incomplete-place toggle. Retain
+defensive `isCandidate` checks for file adapters and tools, and their tests.
+Attraction menus with only one item are valid. `ticket_price_vnd` is for
+display/filtering; selected menu lines already include admission, so it must
+not be added again.
 
 ## Accounts, groups and trips
 
@@ -125,9 +137,14 @@ not authorize access to prompts or drafts.
    published values. Allocate numeric identities in a deterministic source
    order on the first import; sequence order is not the mapping interface.
 4. Resolve all menu/matrix references through the imported source-ID map.
-   Insert opening periods, interests, sources and directed travel rows.
+   Insert seven opening-day records per place, their periods, interests,
+   sources and directed travel rows. Preserve closed days explicitly.
 5. Check counts (currently 150 places, 602 menu items, 22,500 travel rows)
    and references, mark the release ready and commit. Roll back on failure.
+
+Activate a ready release explicitly in a transaction, keeping at most one
+active release. Activation must never select an incomplete/importing release
+or change the release pinned by an existing trip.
 
 Never truncate and reseed a referenced release. A changed manifest creates
 a new release; existing trips/plans keep their old one. The application role

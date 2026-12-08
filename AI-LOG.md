@@ -98,3 +98,15 @@
 - **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` returned exit code 0; all 74 tests passed. Checked the edited documentation with Prettier, verified local document links and LF endings, and recomputed all four published-file hashes against the README manifest. Reviewed the Save design against the existing contract, including per-caller idempotency keys, canonical JSON fingerprints, unchanged plans on rejection and successful responses retained for at least 24 hours.
 
 > No model call was made by the app for this work. Provider/model selection, the model spending cap and measured cost per plan remain pending. The published travel-eval format guide and scorer have not been added yet.
+
+## 2026-12-09 — PA#3 places API contract
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** discuss and write the places API contract after agreeing on separate filter metadata, complete imported data, price ranges and opening-time overlap, then commit the reviewed documentation.
+- **Kept:** the user retained separate search, detail and filters endpoints, numeric IDs with source IDs, separate admission/menu price bounds, Bearer authentication, and the proposed pagination defaults and stable ID order. The user confirmed that full-day Monday search must exclude a place closed throughout Monday.
+- **Changed:** the user required complete catalog data at input/import, including database NOT NULL constraints, instead of supporting missing required values in published records. The user requested price and time ranges rather than only a price level or a single opening instant, then clarified that time matching means any positive opening overlap, including ranges spanning a midday break, rather than continuous opening throughout the query.
+- **Rejected:** the user rejected the proposed browsing of incomplete places with candidate flags. After the assistant suggested combining filter metadata with search responses, the user explicitly kept the separate filters endpoint.
+- **Documentation:** added `docs/contract/places.md`, including query/error semantics, metadata and detail schemas, weekly/overnight overlap, and offline fixture requirements preserving the PA#2 Save fixtures. Updated the database design for non-null prices, seven opening-day records and a nonempty menu before publication, and linked the contract from the architecture and README. No implementation or test files were changed.
+- **Verification:** all four required commands returned exit code 0; the 74 existing tests passed. Checked Markdown formatting, local links, LF endings and JSON response examples; independently checked eight opening-overlap cases against the source schedules. Confirmed 150 places, 602 menu items, 12 categories, 20 districts, admission bounds 0-1,600,000 VND and menu bounds 0-1,800,000 VND. Source-file hashes still match the README manifest. These checks do not claim that the new HTTP endpoints are implemented or tested.
+
+> No application model call was made. The new endpoints are specified but not implemented. The user subsequently requested a documentation-only commit; no push was requested.
