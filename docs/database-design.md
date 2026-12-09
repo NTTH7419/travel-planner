@@ -70,24 +70,46 @@ not be added again.
 
 ## Accounts, groups and trips
 
-| Table                 | Columns and constraints                                                                                                                                                                                         |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`               | `id`, unique `auth_subject uuid`, `display_name`, `created_at`. Passwords stay with Supabase Auth.                                                                                                              |
-| `user_interests`      | `user_id`, `interest_code`; composite primary key. Free profile text, if introduced, is untrusted data.                                                                                                         |
-| `user_visited_places` | `user_id`, `place_id`, `visited_at`; composite key for the profile's visited-place set. Full check-in/review features are later scope.                                                                          |
-| `groups`              | `id`, `name`, `created_by`, `total_budget_vnd`, `revision`, `created_at`. Creator references `users`; creation also inserts membership in one transaction.                                                      |
-| `group_members`       | `group_id`, `user_id`, nullable `cap_vnd`, `joined_at`; composite primary key. A user may join multiple groups. Null cap is distinct from zero; effective-cap policy follows the contract/scorer.               |
-| `group_invites`       | `id`, `group_id`, `created_by`, unique `token_hash`, `expires_at`, nullable `revoked_at`. Store a hash, not the plaintext invite token. Join inserts membership idempotently under the invite's contract rules. |
-| `trips`               | `id`, `group_id`, `created_by`, `dataset_version_id`, `starts_on`, `ends_on`, `budget_mode`, nullable `individual_budget_vnd`, nullable `group_budget_vnd`, `start_location jsonb`, `revision`, `created_at`.   |
-| `trip_days`           | `trip_id`, `local_date`, `starts_minute`, `ends_minute`; composite primary key, date within the trip, end greater than start.                                                                                   |
+| Table                 | Columns and constraints                                                                                                                                                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`               | `id`, unique `auth_subject uuid`, `display_name`, `created_at`. Passwords stay with Supabase Auth.                                                                                                                                                    |
+| `user_interests`      | `user_id`, `interest_code`; composite primary key. Free profile text, if introduced, is untrusted data.                                                                                                                                               |
+| `user_visited_places` | `user_id`, `place_id`, `visited_at`; composite key for the profile's visited-place set. Full check-in/review features are later scope.                                                                                                                |
+| `groups`              | `id`, `name`, `created_by`, `total_budget_vnd`, `revision`, `created_at`. Creator references `users`; creation also inserts membership in one transaction.                                                                                            |
+| `group_members`       | `group_id`, `user_id`, nullable `cap_vnd`, `joined_at`; composite primary key. A user may join multiple groups. Null is initial setup state only; each member must set their own cap before group actions, and every cap must be set before planning. |
+| `group_invites`       | `id`, `group_id`, `created_by`, unique `token_hash`, `expires_at`, nullable `revoked_at`. Store a hash, not the plaintext invite token. Join inserts membership idempotently under the invite's contract rules.                                       |
+| `trips`               | `id`, `group_id`, `created_by`, `dataset_version_id`, `starts_on`, `ends_on`, `budget_mode`, nullable `individual_budget_vnd`, `start_location jsonb`, `revision`, `created_at`.                                                                      |
+| `trip_days`           | `trip_id`, `local_date`, `starts_minute`, `ends_minute`; composite primary key, date within the trip, end greater than start.                                                                                                                         |
 
-The trip pins its dataset version. Its start location and budget fields must
-be refined from the actual travel-eval request schema before API contracts
-are finalized; these column names do not invent a public request format.
-Budget-mode checks require the matching amount and disallow contradictory
-modes. Group total and an explicit trip budget are distinct; the contract
-must define their effective relationship rather than creating two competing
-authorities. Save reads current group caps and the authoritative trip budget.
+The trip pins its dataset version. Its start location and individual-mode
+request fields must be refined from the actual travel-eval request schema;
+these column names do not invent a public request format. Group-mode trips
+reference `groups.total_budget_vnd` as their single budget authority and have
+no separate group-budget column. Only individual mode carries an individual
+amount. A group budget limits the whole schedule, including all its days;
+it is not a balance debited by saving plans.
+
+The creator is the fixed owner in this version (`created_by` maps to the
+API's `ownerId`). Only that owner edits the group name/total and manages
+invitations. Creation inserts an owner membership with null cap; joining
+inserts a member with null cap. Members may read setup information and set
+their own cap. Other group actions require the caller's cap, while group
+planning waits for every member's cap. Zero is valid; clients cannot clear a
+set cap back to null. Enforce those transitions in the write service and DB
+write path, with the group membership/cap checks in the same transaction.
+
+Keep a unique group/user membership key. Group-context revision increments
+for changed name, total, cap or a new membership, not for unchanged values,
+invitation lifecycle or repeated joins. Invite tokens are random secrets;
+store only their hash, use a fixed seven-day lifetime and serialize joins
+with revocation/expiry checks. [The groups contract](contract/groups.md)
+defines roles, setup exceptions, response types and retry behavior.
+
+At Save integration, re-read current group membership/readiness, caps and
+total under a consistent lock before validation. A run snapshot does not
+override them. Updating the group does not rewrite saved plan costs. The
+existing Save contract must be updated separately before adding any new
+readiness response or check; its legacy fixtures remain unchanged.
 
 Membership, caller and trip/group association are resolved from verified
 server context. Profile/model arguments cannot pick a different user or
@@ -204,8 +226,10 @@ replay external model work as though it were free.
 
 ## Remaining contract inputs
 
-The exact travel-eval request/plan format, item allocation, effective missing
-cap behavior, start-point travel semantics and weather beyond forecast must
-be settled from the published eval guide and contract before implementing
-those policies. This design does not authorize guessed spending rules,
-validator changes or changes to existing contract tests.
+The exact travel-eval request/plan format, item allocation, start-point travel
+semantics and weather beyond forecast must be settled from the published
+eval guide and contract before implementing those policies. Persisted group
+memberships now have the agreed cap-setup gate; do not guess or rewrite the
+format/optional fields of external eval requests. This design does not
+authorize guessed spending rules, validator changes or changes to existing
+contract tests.

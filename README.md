@@ -40,6 +40,12 @@ search, separate filter metadata and details, with admission/menu price
 ranges and opening-time overlap. It is specified before implementation;
 the existing [Save Plan contract](docs/contract/save-plan.md) is unchanged.
 
+The [groups API contract](docs/contract/groups.md) defines group membership,
+owner-managed budgets, seven-day reusable invitations and self-only caps.
+New members must set a cap, and group planning waits for every member to do
+so. Group-mode trips use the group's current total, with no separate trip
+group budget. These endpoints are also specified before implementation.
+
 ## Published data
 
 The imported source files are in [data/](data/README.md): 150 places, 602 menu

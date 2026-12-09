@@ -9,6 +9,8 @@ in-memory API. New endpoint contracts must land separately before their
 implementation; this document does not change [the Save contract](contract/save-plan.md).
 The [places contract](contract/places.md) specifies catalog search, separate
 filter metadata and details, including price ranges and opening-time overlap.
+The [groups contract](contract/groups.md) specifies membership, invitation
+links, owner-managed totals and mandatory cap setup.
 
 ## Frontend and routing
 
@@ -71,6 +73,27 @@ writes. Membership and owner checks still run inside the application.
 Prompts are assembled from an explicit allowlist of places and interests.
 Names, email addresses, access tokens and infrastructure credentials are
 excluded. Profile text cannot override tool, budget or execution rules.
+
+## Group budgets and cap setup
+
+The group total is the single group-mode budget authority. Trips reference
+the group rather than store an independently editable group budget. The
+limit covers a whole schedule across all days and is not debited by Save.
+Only the creator/owner edits the total or manages invitations; no one can
+edit another member's cap, including the owner.
+
+New memberships, including the creator's, start with null cap. Setup reads
+and self-cap assignment remain available; other operations in that group
+require the caller's cap. Group planning waits for all members to set caps.
+Caps can be changed but not cleared to null. A new join therefore pauses
+planning readiness until that member completes setup.
+
+Invitations are reusable for seven days and can be revoked by the owner.
+Joining requires real sign-in and does not reset an existing member's cap.
+Current group total, caps and membership are rechecked at Save integration;
+previously saved costs remain unchanged until another successful Save.
+New planning/readiness errors must be documented in the appropriate endpoint
+contract first, preserving the existing Save version policy and fixtures.
 
 ## Database and catalog
 
