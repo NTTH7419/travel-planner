@@ -46,6 +46,17 @@ New members must set a cap, and group planning waits for every member to do
 so. Group-mode trips use the group's current total, with no separate trip
 group budget. These endpoints are also specified before implementation.
 
+The [trips API contract](docs/contract/trips.md) defines private personal
+trips without a group and shared group requests. Each activity day starts
+with a fixed first visit at the entered time; users arrange their own travel
+there. Creating a trip does not run AI. Request revisions, private drafts,
+both confirmations and explicit Save remain separate parts of the flow.
+Only the group owner creates group trips; ordinary eligible members
+may still start their own AI run for an existing shared request. Personal
+trip creation remains available to its individual owner.
+Personal-plan Save still needs its own documented integration with the
+existing group-oriented Save contract before implementation.
+
 ## Published data
 
 The imported source files are in [data/](data/README.md): 150 places, 602 menu

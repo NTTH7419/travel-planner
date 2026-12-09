@@ -78,16 +78,38 @@ not be added again.
 | `groups`              | `id`, `name`, `created_by`, `total_budget_vnd`, `revision`, `created_at`. Creator references `users`; creation also inserts membership in one transaction.                                                                                            |
 | `group_members`       | `group_id`, `user_id`, nullable `cap_vnd`, `joined_at`; composite primary key. A user may join multiple groups. Null is initial setup state only; each member must set their own cap before group actions, and every cap must be set before planning. |
 | `group_invites`       | `id`, `group_id`, `created_by`, unique `token_hash`, `expires_at`, nullable `revoked_at`. Store a hash, not the plaintext invite token. Join inserts membership idempotently under the invite's contract rules.                                       |
-| `trips`               | `id`, `group_id`, `created_by`, `dataset_version_id`, `starts_on`, `ends_on`, `budget_mode`, nullable `individual_budget_vnd`, `start_location jsonb`, `revision`, `created_at`.                                                                      |
-| `trip_days`           | `trip_id`, `local_date`, `starts_minute`, `ends_minute`; composite primary key, date within the trip, end greater than start.                                                                                                                         |
+| `trips`               | `id`, nullable `group_id`, `created_by`, `dataset_version_id`, `starts_on`, `ends_on`, `budget_mode`, nullable `individual_budget_vnd`, `revision`, `created_at`, `updated_at`. Scope and dataset are immutable; personal mode has no group.          |
+| `trip_days`           | `trip_id`, `dataset_version_id`, `local_date`, `starts_minute`, `ends_minute`, `start_place_id`; primary key trip/date. Composite FKs bind the request and first place to the same release. End minutes include next-day spillover.                   |
 
-The trip pins its dataset version. Its start location and individual-mode
-request fields must be refined from the actual travel-eval request schema;
-these column names do not invent a public request format. Group-mode trips
-reference `groups.total_budget_vnd` as their single budget authority and have
-no separate group-budget column. Only individual mode carries an individual
-amount. A group budget limits the whole schedule, including all its days;
-it is not a balance debited by saving plans.
+The [trips contract](contract/trips.md) defines the web request shape. Enforce
+scope with DB checks: group mode has a group and no individual amount;
+individual mode has no group and a non-null individual amount. The creator
+is an immutable user FK; a group trip's creator must be the group's owner
+and a current member. Enforce that authorization before cap-readiness
+gates and recheck it in the creation transaction. A composite group/creator
+FK to the group's ID/owner pair can enforce the same association, with the
+corresponding unique parent key. Personal trips never create a synthetic group or inherit another
+group's caps. Their requests and saved plans stay owner-only.
+
+Each trip pins a ready dataset version. Every day has a fixed first-stop
+place in that release, local date and activity window. Replace the earlier
+arbitrary `start_location` idea with `trip_days.start_place_id`: users arrange
+to arrive there, and that visit begins at `starts_minute`. Travel checks start
+between scheduled stops, not before each day's first visit. Validate opening
+at that instant on input; the complete visit/cost/weather checks remain in
+the validator. Do not parse free-text notes as opening rules.
+
+Derive `starts_on`/`ends_on` from the first/last activity-date labels; encode
+overnight ending in `ends_minute`, which may exceed 1440. Require increasing
+unique dates and nonoverlapping converted windows. Read-only UTC timestamps
+derive from `Asia/Ho_Chi_Minh`, never from the host timezone.
+
+Group-mode trips reference `groups.total_budget_vnd` as their single budget
+authority and have no separate group-budget column. Only individual mode
+carries an individual amount. Both limit the whole schedule across all days;
+the group total is not a balance debited by saving plans. The eventual CLI
+adapter must map the published eval format without pretending it is already
+identical to this web schema.
 
 The creator is the fixed owner in this version (`created_by` maps to the
 API's `ownerId`). Only that owner edits the group name/total and manages
@@ -121,27 +143,40 @@ These tables define the storage boundaries for B and C. Their endpoint and
 JSON schemas land in their own contract changes; per-person cost allocation
 must follow the travel-eval spending rules when supplied.
 
-| Table                 | Columns and constraints                                                                                                                                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `proposals`           | `id`, `trip_id`, `owner_id`, `status` (`proposed`/`confirmed`), `day_frame jsonb`, `revision`, `created_at`, nullable `confirmed_at`.                                                                                      |
-| `proposal_places`     | `proposal_id`, `place_id`, `position`, `selection` (`keep`/`pin`/`remove`); primary key on proposal/place and unique proposal/position.                                                                                    |
-| `proposal_scores`     | `proposal_id`, `place_id`, `user_id`, `score` (0-10), `reason`; composite FK to the proposed place and primary key on proposal/place/user.                                                                                 |
-| `plans`               | `id`, `trip_id`, `owner_id`, nullable `proposal_id`, `dataset_version_id`, `status` (`draft`/`saved`), `revision`, nullable `warning jsonb`, `total_vnd`, `created_at`, nullable `saved_at`.                               |
-| `plan_stops`          | `id`, `plan_id`, `dataset_version_id`, `position`, `place_id`, `starts_at`, `ends_at`; unique plan/position; end after start.                                                                                              |
-| `plan_stop_items`     | `id`, `stop_id`, `place_id`, `item_id`, `position`, `qty`, nullable `unit_price_vnd`; unique stop/position. Composite FKs bind the stop and selected item to the same place. Saved prices are server snapshots.            |
-| `plan_member_costs`   | `plan_id`, `user_id`, `cost_vnd`; composite primary key. Store only results from `compute_cost`.                                                                                                                           |
-| `weather_snapshots`   | `id`, `source`, `fetched_at`, forecast coverage, location and provider payload. Preserve the fixed-file hash or live forecast used by a run/Save.                                                                          |
-| `agent_runs`          | `id`, `trip_id`, `owner_id`, nullable `proposal_id`, nullable `best_plan_id`, `status`, `tool_calls`, `repair_rounds`, `active_ms`, model, context snapshot, `lease_token`, `lease_expires_at`, timestamps.                |
-| `agent_run_events`    | `run_id`, `sequence`, `event_type`, `recorded_at`, `active_ms`, `payload jsonb`; primary key run/sequence. Include raw model tool arguments, results, validation failures and token usage, without infrastructure secrets. |
-| `idempotency_records` | `user_id`, `key`, `operation`, `resource_id`, `request_hash`, response status/body, `created_at`, `expires_at`; unique `(user_id, key)`, preserving the existing per-caller scope across plan IDs.                         |
+| Table                 | Columns and constraints                                                                                                                                                                                                                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `proposals`           | `id`, `trip_id`, `trip_revision`, `owner_id`, `status` (`proposed`/`confirmed`), `day_frame jsonb`, `revision`, `created_at`, nullable `confirmed_at`. The trip revision is server-recorded.                                                                                                                               |
+| `proposal_places`     | `proposal_id`, `place_id`, `position`, `selection` (`keep`/`pin`/`remove`); primary key on proposal/place and unique proposal/position.                                                                                                                                                                                    |
+| `proposal_scores`     | `proposal_id`, `place_id`, `user_id`, `score` (0-10), `reason`; composite FK to the proposed place and primary key on proposal/place/user.                                                                                                                                                                                 |
+| `plans`               | `id`, `trip_id`, `trip_revision`, `owner_id`, nullable `proposal_id`, `dataset_version_id`, `status` (`draft`/`saved`), `revision`, nullable `warning jsonb`, `total_vnd`, nullable `request_snapshot jsonb`, `created_at`, nullable `saved_at`. Keep the request snapshot on Save; legacy fixture adaptation is separate. |
+| `plan_stops`          | `id`, `plan_id`, `dataset_version_id`, `position`, `place_id`, `starts_at`, `ends_at`; unique plan/position; end after start.                                                                                                                                                                                              |
+| `plan_stop_items`     | `id`, `stop_id`, `place_id`, `item_id`, `position`, `qty`, nullable `unit_price_vnd`; unique stop/position. Composite FKs bind the stop and selected item to the same place. Saved prices are server snapshots.                                                                                                            |
+| `plan_member_costs`   | `plan_id`, `user_id`, `cost_vnd`; composite primary key. Store only results from `compute_cost`.                                                                                                                                                                                                                           |
+| `weather_snapshots`   | `id`, `source`, `fetched_at`, forecast coverage, location and provider payload. Preserve the fixed-file hash or live forecast used by a run/Save.                                                                                                                                                                          |
+| `agent_runs`          | `id`, `trip_id`, `owner_id`, nullable `proposal_id`, nullable `best_plan_id`, `status`, `tool_calls`, `repair_rounds`, `active_ms`, model, context snapshot, `lease_token`, `lease_expires_at`, timestamps.                                                                                                                |
+| `agent_run_events`    | `run_id`, `sequence`, `event_type`, `recorded_at`, `active_ms`, `payload jsonb`; primary key run/sequence. Include raw model tool arguments, results, validation failures and token usage, without infrastructure secrets.                                                                                                 |
+| `idempotency_records` | `user_id`, `key`, `operation`, `resource_id`, `request_hash`, response status/body, `created_at`, `expires_at`; unique `(user_id, key)`, preserving the existing per-caller scope across plan IDs.                                                                                                                         |
 
 Where a child repeats `dataset_version_id` or `place_id`, add the matching
 composite unique key on its parent and a composite FK. This prevents mixing
 releases or ordering an item from another place. A plan's dataset version
 must match its trip, and a proposal linked to a plan must belong to that same
-trip and owner. A new agent-created draft requires a confirmed proposal.
+trip and plan owner. In a shared trip, the run/plan owner need not be the trip
+creator; a personal run/plan must belong to the personal trip owner. A new
+agent-created draft requires a confirmed proposal.
 Legacy PA#2 seeded drafts remain available in the default in-memory adapter;
 they do not bypass the production creation gate.
+
+Record the source trip revision on new proposals and plans. An edited
+request invalidates using older proposals/drafts for new confirmation/build/
+Save operations; compare revisions rather than deleting private evidence.
+The recorded revision is a version stamp, not a foreign key to the trip's
+mutable current revision that would prevent edits or rewrite old evidence.
+Retain a saved request snapshot alongside its cost snapshot so later trip
+edits do not rewrite history or audience. B must specify the corresponding
+planning/Save behavior, including personal-plan support, in its own contract
+changes before implementation; do not invent anchors/snapshots for legacy
+Save fixtures or silently change their versioned behavior.
 
 Run context captures the member IDs, caps, trip revision, dataset and weather
 used for that run. It is audit evidence, not authority to override the current

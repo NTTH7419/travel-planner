@@ -11,6 +11,8 @@ The [places contract](contract/places.md) specifies catalog search, separate
 filter metadata and details, including price ranges and opening-time overlap.
 The [groups contract](contract/groups.md) specifies membership, invitation
 links, owner-managed totals and mandatory cap setup.
+The [trips contract](contract/trips.md) specifies private personal requests,
+shared group requests and a fixed first visit for each activity day.
 
 ## Frontend and routing
 
@@ -76,7 +78,7 @@ excluded. Profile text cannot override tool, budget or execution rules.
 
 ## Group budgets and cap setup
 
-The group total is the single group-mode budget authority. Trips reference
+The group total is the single group-mode budget authority. Group trips reference
 the group rather than store an independently editable group budget. The
 limit covers a whole schedule across all days and is not debited by Save.
 Only the creator/owner edits the total or manages invitations; no one can
@@ -94,6 +96,33 @@ Current group total, caps and membership are rechecked at Save integration;
 previously saved costs remain unchanged until another successful Save.
 New planning/readiness errors must be documented in the appropriate endpoint
 contract first, preserving the existing Save version policy and fixtures.
+
+## Trip requests and first visits
+
+Personal trips have no group, use the owner's individual amount and remain
+private even after their plans are saved. Group trips use their group's
+current membership, total and caps. Only the group's owner can create
+a group request, and only that request's creator edits it. Another eligible member may
+start their own private proposal/draft for the same shared request.
+
+Creating a trip stores its dates, activity windows, fixed first places and
+pinned dataset, without calling the model. Users separately start AI planning
+and complete both confirmations. Each first place is the first actual stop
+at the specified start time, with no system-planned travel to it. Users
+arrange arrival themselves; the first visit still undergoes all applicable
+validation. Fixed starts cannot be removed through proposal/manual editing.
+
+Trip edits advance request revision; proposals/drafts bind to their source
+revision and must not be used as current after that changes. Previously
+saved request/cost snapshots remain unchanged. B's planning contracts must
+specify revision handling and private personal Save explicitly: the frozen
+PA#2 Save contract currently assumes a group and must not be silently
+reinterpreted by these new request endpoints.
+
+The web request schema is now specified. Exact travel-eval wire formats
+remain adapter work once the published guide is available; both entry points
+call the same domain services. Personal trusted context uses `groupId: null`
+and never a fake singleton group.
 
 ## Database and catalog
 
@@ -200,8 +229,9 @@ agent quotas, both privacy gates and Save idempotency on the deployment.
 4. A integrates CLI/eval and submission after B/C handoffs.
 
 The travel-eval README, scorer, requests and fixed weather are not present
-yet. Their exact request/plan formats and spending semantics must be checked
-before finalizing the corresponding contracts. Model/provider, spending cap,
+yet. Their exact wire formats and spending semantics must be checked before
+implementing the eval adapter and finalizing plan-allocation rules. The web
+trip schema is defined independently in its contract. Model/provider, spending cap,
 photo sources, exact package versions and deployment configuration remain
 implementation work. This decision does not claim a deployment URL or a
 working CLI.
