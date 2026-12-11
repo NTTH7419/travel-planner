@@ -52,11 +52,11 @@ describe("published catalog import", () => {
     ).toBe(true);
 
     const store = new CatalogStore(catalog);
-    const p001 = store.placeBySourceId("p001");
-    const p002 = store.placeBySourceId("p002");
-    expect(p001?.id).toBeGreaterThan(2);
-    expect(p001?.sourceId).toBe("p001");
-    expect(store.menuForPlace(p001!.id).map((item) => item.sourceId)).toEqual([
+    const p001 = store.place("p001");
+    const p002 = store.place("p002");
+    expect(p001?.id).toBe("p001");
+    expect(p001).not.toHaveProperty("sourceId");
+    expect(store.menuForPlace(p001!.id).map((item) => item.id)).toEqual([
       "p001-m1",
       "p001-m2",
       "p001-m3",
@@ -70,14 +70,12 @@ describe("published catalog import", () => {
     expect(store.travelTime(p002!.id, p001!.id)?.minutes).toBe(
       catalog.matrix.minutes[to]![from],
     );
-    expect(store.travelTime(p001!.id, 1)).toBeUndefined();
+    expect(store.travelTime(p001!.id, "p999")).toBeUndefined();
     expect(store.priceOf(p001!.id, store.menuForPlace(p001!.id)[0]!.id)).toBe(
       60000,
     );
     expect(isOpenAt(p002!.openingHours, "mon", 9 * 60)).toBe(false);
-    expect(
-      isOpenAt(store.placeBySourceId("p053")!.openingHours, "sat", 30),
-    ).toBe(true);
+    expect(isOpenAt(store.place("p053")!.openingHours, "sat", 30)).toBe(true);
   });
 
   it("resolves travel rows by matrix IDs, even when their order differs from places", () => {
@@ -86,11 +84,45 @@ describe("published catalog import", () => {
     [ids[0], ids[1]] = [ids[1]!, ids[0]!];
     const catalog = parseCatalog(input.places, input.menus, input.matrix);
     const store = new CatalogStore(catalog);
-    const p001 = store.placeBySourceId("p001")!;
-    const p002 = store.placeBySourceId("p002")!;
+    const p001 = store.place("p001")!;
+    const p002 = store.place("p002")!;
     expect(store.travelTime(p001.id, p002.id)?.minutes).toBe(
       catalog.matrix.minutes[1]![0],
     );
+  });
+
+  it("uses exact original IDs, ordinal menu order and isolated release data", () => {
+    const input = clonedInput();
+    input.places.reverse();
+    input.menus.push({ ...input.menus[0]!, item_id: "p001-m10" });
+    const store = new CatalogStore(
+      parseCatalog(input.places, input.menus, input.matrix),
+    );
+    expect(store.allPlaces()[0]!.id).toBe("p001");
+    expect(store.menuForPlace("p001").map((item) => item.id)).toEqual([
+      "p001-m1",
+      "p001-m10",
+      "p001-m2",
+      "p001-m3",
+    ]);
+    expect(store.hasPlace("p001")).toBe(true);
+    for (const invalid of ["1", "P001", "p1", " p001"])
+      expect(store.place(invalid)).toBeUndefined();
+    // @ts-expect-error Catalog IDs are strings; runtime also must not coerce numbers.
+    expect(store.place(1)).toBeUndefined();
+    expect(store.priceOf("p002", "p001-m1")).toBeUndefined();
+    expect(store.menuForPlace("p999")).toEqual([]);
+    expect(store.travelTime("p001", "p001")).toEqual({
+      minutes: 0,
+      distanceM: 0,
+    });
+    const changed = clonedInput();
+    changed.menus[0]!.price_vnd = 12345;
+    const other = new CatalogStore(
+      parseCatalog(changed.places, changed.menus, changed.matrix),
+    );
+    expect(other.priceOf("p001", "p001-m1")).toBe(12345);
+    expect(store.priceOf("p001", "p001-m1")).toBe(60000);
   });
 
   it("does not retain mutable references to parsed input", () => {
