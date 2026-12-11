@@ -12,9 +12,15 @@ through `CLAUDE.md`.
   initially a SPA (`ssr: false`), with Fastify owning the `/v1` API.
 - PA#3 deployment target: Vercel for the frontend and Node.js API;
   Supabase PostgreSQL and Supabase Auth for persistence and sign-in.
-- Import the published catalog into PostgreSQL with numeric internal IDs
-  and preserved source IDs. Keep the published files unchanged and keep
-  `createApp()` using isolated in-memory seeds by default for offline tests.
+- Use the original published string IDs for places and menu items in the
+  PA#3 API, tools, domain and PostgreSQL, scoped by dataset version. Do not
+  allocate numeric catalog surrogates or a second sourceId alias. Other
+  application entity IDs remain numeric. Web runs map numeric participants
+  to private immutable request-local aliases (me or m1/m2) for tools/eval;
+  aliases never authorize access or replace application user/group/trip/plan
+  IDs. Preserve CLI aliases verbatim without production-account lookup.
+  Keep published files unchanged and `createApp()` using isolated in-memory
+  seeds by default for offline tests.
 - The target architecture and database design are documented in
   [docs/architecture.md](docs/architecture.md) and
   [docs/database-design.md](docs/database-design.md). These are implementation

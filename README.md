@@ -25,8 +25,11 @@ deployment are not implemented yet.
   Production deployment will run from CI only after all four checks pass.
   Backend credentials and the model key belong in the host's secret store.
 - **Catalog:** import the published JSON files into PostgreSQL. Database/API
-  IDs are positive integers; preserved source IDs link them to the original
-  dataset and eval output. Imports must be repeatable without changing IDs.
+  Place/menu IDs are the original strings (p001, p001-m1) throughout API,
+  domain, tools and database, scoped by dataset version. No numeric catalog
+  surrogate or sourceId alias is part of the target. Other entity IDs remain
+  numeric. The catalog store/importer must adopt these IDs before production
+  HTTP integration.
 - **Tests and CLI:** `createApp()` keeps isolated in-memory seeds by default.
   The future CLI uses the same agent and validation services with data read
   from the folder supplied by the caller, without requiring Supabase.
@@ -42,20 +45,34 @@ the existing [Save Plan contract](docs/contract/save-plan.md) is unchanged.
 
 The [groups API contract](docs/contract/groups.md) defines group membership,
 owner-managed budgets, seven-day reusable invitations and self-only caps.
-New members must set a cap, and group planning waits for every member to do
-so. Group-mode trips use the group's current total, with no separate trip
-group budget. These endpoints are also specified before implementation.
+Caps are optional and clearable; the lowest defined cap binds every member,
+and a group without caps uses only its total. Group-mode trips use the
+group's current total, with no separate trip group budget. These endpoints
+are specified before implementation.
 
 The [trips API contract](docs/contract/trips.md) defines private personal
-trips without a group and shared group requests. Each activity day starts
-with a fixed first visit at the entered time; users arrange their own travel
-there. Creating a trip does not run AI. Request revisions, private drafts,
+trips without a group and shared group requests. Each activity day has a
+departure place/time; travel to its first actual visit is validated. The
+departure need not be open or visited. Creating a trip does not run AI.
+Request revisions, private drafts,
 both confirmations and explicit Save remain separate parts of the flow.
 Only the group owner creates group trips; ordinary eligible members
 may still start their own AI run for an existing shared request. Personal
 trip creation remains available to its individual owner.
-Personal-plan Save still needs its own documented integration with the
-existing group-oriented Save contract before implementation.
+The [shared eval contract](docs/contract/eval.md) specifies original catalog IDs,
+recipient quantities, seven tools, limits and JSONL outputs. New personal
+and group plans use [Save v2](docs/contract/save-plan-v2.md); frozen Save v1
+and its PA#2 fixtures remain unchanged. These are specifications, not a
+working agent/CLI or implemented Save v2 endpoint.
+
+User/group/trip/plan IDs stay numeric in HTTP and storage. Tools/eval use
+request-local member aliases such as m1/m2, or me for an individual. A
+server-owned immutable map translates aliases to authorized numeric users;
+m1 does not mean user 1. HTTP item recipients/member costs use numeric user
+IDs, while eval for/perPersonCost use the original aliases. CLI requests
+preserve their aliases without requiring real accounts, and eval requestId
+is a string correlation key rather than a numeric trip/plan ID. See the
+[identity mapping rules](docs/contract/eval.md#application-ids-and-member-aliases).
 
 ## Published data
 
@@ -72,8 +89,11 @@ rather than claiming an official version that was not supplied.
 | `data/menu_items.json`         | `39614f40b9ee016cd1ba3cf79878c4f6db7780c322bb644f7c0c4f0db355a26c` |
 | `data/travel_time_matrix.json` | `9a00dd2ccc3e06c3c570f0761e1c9503e12f9b0cb90346dfef3d80eb08be7a46` |
 
-The scorer (`eval.mjs`), eval requests and fixed weather files have not been
-added. The place-data README is not the missing travel-eval format guide.
+The published scorer, 12 dev requests and frozen weather are in
+[data/travel-eval/](data/travel-eval/README.md). The CLI must read weather
+from its supplied data folder. The checker expects checked_at, absent from
+the published places; resolve this data mismatch before a scored run. The
+checker and dev-set files remain unchanged.
 The dataset contains no photo URLs; photos require separately sourced assets
 with attribution. Published files must remain byte for byte unchanged.
 

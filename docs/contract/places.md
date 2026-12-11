@@ -1,14 +1,18 @@
 # Places API contract version 1
 
-PA#3, agreed 9 December 2026. This contract adds authenticated catalog search,
+PA#3 draft revised 10 December 2026: original catalog IDs throughout.
+This contract adds authenticated catalog search,
 filter metadata and place details under `/v1`, before their implementation.
 It follows the published [data README](../../data/README.md) and the selected
 [database design](../database-design.md).
 
-**Reason for this contract:** the web application needs numeric place/menu
-IDs, price ranges and opening-time overlap search over the imported catalog.
-The user retained a separate filters endpoint, required complete catalog
-data at import, and selected overlap rather than continuous-open search.
+**Reason for this revision:** the user requires the published place/menu
+IDs directly in HTTP, tools, files and PostgreSQL, with no numeric catalog
+surrogates or source-to-numeric adapter. This explicitly supersedes the
+unimplemented draft's numeric-ID decision. Price ranges and opening-time
+overlap search remain.
+The user retains a separate filters endpoint, requires complete catalog
+data at import, and retains overlap rather than continuous-open search.
 This is additive: it does not change [Save Plan](save-plan.md), its error
 ordering, request/response types or its existing offline fixtures.
 
@@ -22,16 +26,22 @@ ordering, request/response types or its existing offline fixtures.
 - Response fields use camelCase. Clients ignore unknown response fields and
   servers ignore unknown query parameters. GET requests have no defined body
   and do not require `Content-Type` or `Idempotency-Key` headers.
-- Application IDs are positive integers in `1..2147483647`. Source IDs such
-  as `p002` and `p002-m1` remain strings for traceability; neither clients nor
-  tests may infer numeric IDs from source IDs or array positions.
+- Place IDs are the exact published `places[].id` strings (for example
+  `p002`); menu IDs are exact `menu_items[].item_id` strings (`p002-m1`).
+  No numeric alias or redundant `sourceId` response field exists. Treat IDs
+  as opaque, case-sensitive nonempty strings: no trimming, case folding,
+  parsing digits or accepting numbers in their place. Look up exact catalog
+  membership; do not invent a fixed range/regex that rejects a later release.
+  Dataset-version IDs remain positive integers in `1..2147483647`.
 - Price fields are integer VND in `0..2147483647`. Zero means free, not missing.
   Catalog prices are estimates. Reading/filtering them does not calculate
   trip spending; only `compute_cost` computes that spending.
-- Catalog releases are immutable after successful import. Search and filters
-  accept an optional `datasetVersionId`; omission selects the active ready
-  release once for the whole response. Details identify their own release.
-  A request never combines places or metadata from different releases.
+- Catalog releases are immutable after successful import. All three
+  endpoints accept optional `datasetVersionId`; omission selects the active
+  ready release once for the response. Catalog identity is `(version, id)`,
+  so the same string may occur in multiple releases. Details from an older
+  release require its explicit version; never guess a release by ID or mix
+  places/menu metadata across releases. Responses identify the chosen release.
 - Only complete places in ready releases are readable. Every place has a
   ticket price, all seven weekday entries and at least one menu item. An
   empty weekday array means closed that day. Incomplete imports cannot be
@@ -68,9 +78,13 @@ For search and filters, check in this order:
    explicit version returns `404 not-found` with detail `No such dataset version`.
 4. Read the catalog and return `200`, or `500 internal` on unexpected failure.
 
-For details: authenticate first, then resolve the path ID and its place in a
-ready release. A malformed ID and an absent/unpublished place all return
-`404 not-found` with the same detail `No such place`.
+For details: authenticate first, validate the recognized datasetVersionId
+query (400 for malformed/repeated values), resolve the requested/active ready
+release (404 for an unavailable explicit version), then look up the exact
+decoded path string in that release. Missing/unknown/case-changed/noncatalog
+IDs, including decimal strings such as `1`, return 404 with detail
+`No such place`. Never disclose existence in a different release. Missing
+active configuration is 500, as for search. Unknown query fields are ignored.
 
 An internal error always uses detail `Something went wrong on our side`.
 Do not expose database errors, paths, stack traces or credentials. A search
@@ -94,20 +108,20 @@ version. The offline fixture label below is an application label.
 
 All fields in this table are required, including fields whose value may be null.
 
-| Field                    | Type and meaning                                                    |
-| ------------------------ | ------------------------------------------------------------------- |
-| `id`, `sourceId`         | Numeric place ID and original source ID.                            |
-| `name`, `nameEn`         | Vietnamese name string and English name string or `null`.           |
-| `category`, `categoryVi` | Category code and publisher's Vietnamese label.                     |
-| `district`, `address`    | Publisher's district name and complete address.                     |
-| `lat`, `lon`             | Finite WGS84 coordinate numbers in valid latitude/longitude ranges. |
-| `coordPrecision`         | `poi` or `street`, preserving source accuracy.                      |
-| `indoorOutdoor`          | `indoor` or `outdoor`.                                              |
-| `ticketPriceVnd`         | Nonnegative integer admission price, including zero.                |
-| `priceLevel`             | Integer 1-4 describing the publisher's usual spending band.         |
-| `typicalDurationMin`     | Positive integer usual visit duration in minutes.                   |
-| `menuItemCount`          | Positive integer count of all menu items at the place.              |
-| `thumbnail`              | First photo in display order as a Photo, or `null`.                 |
+| Field                    | Type and meaning                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------- |
+| `id`                     | Exact original place ID string, for example `p001`; scoped to the response dataset version. |
+| `name`, `nameEn`         | Vietnamese name string and English name string or `null`.                                   |
+| `category`, `categoryVi` | Category code and publisher's Vietnamese label.                                             |
+| `district`, `address`    | Publisher's district name and complete address.                                             |
+| `lat`, `lon`             | Finite WGS84 coordinate numbers in valid latitude/longitude ranges.                         |
+| `coordPrecision`         | `poi` or `street`, preserving source accuracy.                                              |
+| `indoorOutdoor`          | `indoor` or `outdoor`.                                                                      |
+| `ticketPriceVnd`         | Nonnegative integer admission price, including zero.                                        |
+| `priceLevel`             | Integer 1-4 describing the publisher's usual spending band.                                 |
+| `typicalDurationMin`     | Positive integer usual visit duration in minutes.                                           |
+| `menuItemCount`          | Positive integer count of all menu items at the place.                                      |
+| `thumbnail`              | First photo in display order as a Photo, or `null`.                                         |
 
 Category codes are `art_culture`, `cafe`, `entertainment`, `landmark`,
 `market`, `museum`, `nightlife`, `park_nature`, `religious_site`, `restaurant`,
@@ -127,14 +141,14 @@ PlaceDetail contains every PlaceSummary field and the following required fields:
 | `interests`        | Array of published interest codes, without duplicates.                                                                                                                                               |
 | `sources`          | Nonempty array of `{ url: string, covers: string[] }` source records.                                                                                                                                |
 | `photos`           | Photo array in display order; `[]` is allowed.                                                                                                                                                       |
-| `menu`             | Nonempty MenuItem array ordered by numeric `itemId` ascending.                                                                                                                                       |
+| `menu`             | Nonempty MenuItem array ordered by exact string itemId in ascending ordinal order (PostgreSQL C collation), not numeric suffix order.                                                                |
 
 Photo is `{ url: string, attribution: string, license: string }`; all three
 strings are nonempty. URLs are absolute HTTP(S) URLs. The first `photos`
 entry equals `thumbnail`; an empty array implies `thumbnail: null`.
 
-MenuItem is `{ itemId: number, sourceId: string, name: string, kind: string,
-priceVnd: number }`. Its ID is numeric, its source ID is preserved, and
+MenuItem is `{ itemId: string, name: string, kind: string, priceVnd: number }`.
+Its itemId is the exact published item_id; no second sourceId field exists, and
 `kind` is `ticket`, `food`, `drink` or `service`. A menu entry always belongs
 to this place. Prices are nonnegative integer VND. One-item menus are valid;
 do not require three items at attractions.
@@ -166,8 +180,8 @@ the opening-time triple is all-or-none.
 | `pageSize`                               | Integer 1-50, default 20.                                                                                                                                              |
 
 Numeric query values use canonical unsigned decimal digits: no sign,
-whitespace, leading zeros (except `0`), exponent or fractional part. IDs
-must be positive; price bounds may be zero. Out-of-range values are errors,
+whitespace, leading zeros (except `0`), exponent or fractional part. Dataset
+version IDs and pagination values must be positive; price bounds may be zero. Out-of-range values are errors,
 not silently clamped. A recognized parameter may occur only once; repeated
 ones are validation errors even when their values are equal. Unknown query
 parameters are ignored. Empty recognized values are invalid except `q`.
@@ -219,8 +233,8 @@ Compare each source opening interval at its weekday origin and copies
 shifted by -10080, 0 and +10080 minutes. Return the place once if any copy
 overlaps. A place matching several periods never appears more than once.
 
-Apply filters before counting/pagination. Order by numeric place `id`
-ascending. `total` counts all matching places before pagination; an empty
+Apply filters before counting/pagination. Order by exact place `id` string
+in ascending ordinal order (PostgreSQL C collation), without numeric coercion. `total` counts all matching places before pagination; an empty
 result or a page beyond the last page has `items: []` and status `200`.
 Independent changes to separately sourced photos cannot change place order.
 
@@ -258,12 +272,13 @@ imply an item exists at every price between them.
 
 ### 4.3 GET /v1/places/{placeId}
 
-The path ID must be a canonical positive decimal ID within the range in
-section 1. No query parameters are recognized. A ready historical release's
-place remains readable by its globally unique numeric ID even when another
-release becomes active. Its `datasetVersion` identifies that older release.
-Return `200` with PlaceDetail, including the complete menu and all opening
-periods. No separate menu endpoint is introduced here.
+The path uses the exact original place ID, for example `/v1/places/p001`.
+Optional `datasetVersionId` has the same syntax/validation/release selection
+as search and filters; no other query fields are recognized. For a pinned
+historical release use `/v1/places/p001?datasetVersionId=1`, even when another
+release is active. The same ID in different releases never implies identical
+hours/prices. Return 200 PlaceDetail with that release's complete menu and
+opening periods. No separate menu endpoint is introduced here.
 
 ## 5. Examples and acceptance cases
 
@@ -301,6 +316,26 @@ previous day's period did not exist, an otherwise fully closed Monday would
 not match. Overnight ranges also inspect openings on the next weekday.
 
 ### Response examples
+
+Identity/menu excerpt from a detail response for `/v1/places/p001` (the other
+required PlaceDetail fields are omitted here only for readability):
+
+```json
+{
+  "id": "p001",
+  "menu": [
+    {
+      "itemId": "p001-m1",
+      "name": "Vé thông thường (người lớn)",
+      "kind": "ticket",
+      "priceVnd": 60000
+    }
+  ]
+}
+```
+
+The actual response includes the complete menu and required detail fields.
+Neither level has a numeric catalog ID or a separate sourceId alias.
 
 A search for `q=__no_place_matches_this__` against the offline fixture has
 no matches. With omitted pagination/version, its successful response is:
@@ -355,15 +390,16 @@ fixture has DatasetVersion `id: 1`, `label: "places-checked-2026-11-24"`,
 
 It contains 150 places, 602 menu items, 12 categories and 20 districts.
 Admission extrema are 0 and 1,600,000 VND; menu extrema are 0 and 1,800,000
-VND. Numeric IDs are stable within each seeded instance; tests resolve them
-from returned source IDs instead of assuming `p002` means numeric ID 2.
-The fixture never allocates place ID 2147483647, which is available for
-missing-place cases. Version 2147483647 is likewise absent.
+VND. IDs exactly equal the published strings, including leading zeroes.
+Use `p999` as an absent place in this fixture, not numeric 2147483647. Numeric
+body catalog IDs are invalid wherever a string is required. Dataset version
+2147483647 remains absent. Verify that responses contain no sourceId alias.
 
 The original PA#2 users/tokens, groups, plans, place IDs 1/2, menu IDs
 11/12/21 and prices remain exactly as specified in Save's test-data section.
 Keep those synthetic Save fixtures separate from the published ready
-catalog, with distinct numeric place/menu IDs. They do not appear in places
+catalog in the legacy Save v1 fixture store only. They are not published
+catalog identifiers and must not be converted to p001/p002 or exposed in PA#3. They do not appear in places
 search or inflate metadata counts. This preserves existing contract tests
 without representing their invented prices as published data.
 
@@ -382,10 +418,12 @@ call only `createApp()` and `app.inject`, and check problem `type` and
 - Midday-break overlap, endpoint-touch exclusion, full-day closed/open
   weekdays, overnight input, previous-day spillover and Sunday/Monday wrap.
 - Static `/filters` routing, full-release metadata and exact current bounds.
-- Detail/source-ID linkage, full menus, one-item menus, nullable optional
+- Exact original string IDs with no numeric aliases, full menus, one-item menus, nullable optional
   source fields, empty photos and preserved extended opening hours.
-- Valid missing IDs, malformed IDs and unavailable dataset versions with
-  the contracted problem types; old ready IDs remain tied to their release.
+- Absent/case-changed/decimal path IDs and unavailable dataset versions use
+  the contracted errors; explicit historical details use that release. Add
+  two ready releases sharing p001 with differing values to catch cross-release
+  lookups, and verify exact ordinal place/menu ordering before pagination.
 - Independent app instances and all existing Save contract tests unchanged.
 
 Unit/import checks additionally reject missing required catalog data before
@@ -395,8 +433,23 @@ checks are not additional HTTP query parameters.
 
 ## 7. Compatibility
 
+The 10 December [eval contract](eval.md) and this revised HTTP draft now
+use the same original string place/menu IDs; adapters translate field names,
+timestamps and member aliases, not catalog identity. No sourceId alias or
+numeric catalog key is part of PA#3. Tools translate type to category and
+setting to indoorOutdoor in shared services; they must not assume ignored
+HTTP query fields were applied. Search overlap remains different from full
+visit containment in the shared validator.
+
+Member aliases are a separate namespace defined by
+[eval.md](eval.md#application-ids-and-member-aliases). They do not replace
+numeric application user/group/trip/plan IDs, and original catalog IDs such
+as p001 are not member aliases. Catalog responses contain no participant
+mapping; catalog identity requires no conversion to m1 or a user ID.
+
 This file defines new read endpoints only. GET requests mutate no catalog,
-plan or membership state. Existing Save identifiers remain numeric; no
+plan or membership state. Only frozen Save v1 keeps its synthetic numeric
+place/menu fixtures; user/group/trip/plan/version IDs remain numeric; no
 changes are made to its validation or idempotency semantics. Future changes
 follow Save's version policy: additive changes may stay in `/v1`; breaking
 changes require a new API version. Implementation and its tests follow this

@@ -1,17 +1,24 @@
 # PA#3 PostgreSQL database design
 
-Decision date: 9 December 2026. Import the published catalog into Supabase
-PostgreSQL and use positive numeric IDs in the application/API, while keeping
-the source IDs needed to trace records and exchange data with eval tools.
-This is a logical design for subsequent migrations, not an applied schema
-or a replacement for the API contracts.
+Decision date: 9 December 2026; revised 10 December 2026 for original catalog
+IDs at the user's request. Places and menu items use their published string
+IDs directly in the API, domain, tools and PostgreSQL; no numeric catalog
+surrogates or second source_id column. Users/groups/trips/plans and dataset
+versions retain numeric IDs. This supersedes the earlier numeric-catalog
+choice. The catalog portion is implemented by migrations 001 and forward
+002, plus the string-ID store/importer. Other application tables remain a
+logical target, not an applied schema; see [its status and migration work](catalog-import.md#original-id-migration-required).
 
 ## Types and identity
 
-- Application entity IDs use positive `integer` identity columns. Supabase
-  Auth's UUID is an external subject stored uniquely on the application user.
-- Catalog identity is `(dataset_version_id, source_id)`, with a separate
-  numeric primary key. Never derive item IDs by concatenating digits.
+- Noncatalog entity IDs use positive integer identity columns. Supabase
+  Auth's UUID remains an external subject unique on the application user.
+- Places.id and menu_items.id are text containing the exact published
+  places.id and menu_items.item_id. Their primary keys are
+  `(dataset_version_id, id)`. A string may recur in another release, so every
+  catalog FK must carry or unambiguously inherit that release. Do not allocate
+  numeric aliases, duplicate source_id or parse numeric suffixes. A catalog
+  id is exact and case-sensitive; use C collation for deterministic ordering.
 - Money is nonnegative integer VND. Use `integer` for catalog prices and
   `bigint` for budgets/computed totals, with explicit driver conversion and
   safe-integer bounds before exposing JSON numbers. No floating-point money
@@ -23,17 +30,17 @@ or a replacement for the API contracts.
 
 ## Catalog tables
 
-| Table                   | Columns and constraints                                                                                                                                                                                                                                                                                                                                                      |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dataset_versions`      | `id`, `label`, nullable `publisher_version`, `checked_at`, `imported_at`, unique `manifest_sha256`, `file_hashes jsonb`, `status` (`importing`/`ready`), `is_active` (at most one ready active release). The label must not pretend the check date is an official release version.                                                                                           |
-| `places`                | `id`, `dataset_version_id`, `source_id`, `name`, nullable `name_en`, `category`, `category_vi`, `district`, `address`, `lat`, `lon`, `coord_precision`, `description`, `indoor_outdoor`, `ticket_price_vnd` (NOT NULL, >= 0), `price_level`, `typical_duration_min`, nullable `opening_hours_note`. Unique `(dataset_version_id, source_id)` and `(id, dataset_version_id)`. |
-| `place_opening_days`    | `place_id`, `weekday` (1-7), `closed` (NOT NULL); composite primary key. Every published place has exactly seven day records.                                                                                                                                                                                                                                                |
-| `place_opening_periods` | `place_id`, `weekday` (1=Monday through 7=Sunday), `period_no`, `opens_minute`, `closes_minute`. Primary key `(place_id, weekday, period_no)` and FK to its opening day; start is within the opening day and end is greater than start. Import validates nonoverlapping periods.                                                                                             |
-| `menu_items`            | `id`, `dataset_version_id`, `source_id`, `place_id`, `name`, `kind`, `price_vnd`. Unique `(dataset_version_id, source_id)` and `(id, place_id)`. Composite place/version FK prevents a menu item belonging to another release.                                                                                                                                               |
-| `place_interests`       | `place_id`, `interest_code`; composite primary key. Preserve the publisher's interest vocabulary.                                                                                                                                                                                                                                                                            |
-| `place_sources`         | `id`, `place_id`, `url`, `covers text[]`; preserve source records from the JSON.                                                                                                                                                                                                                                                                                             |
-| `place_photos`          | `id`, `place_id`, `url`, `attribution`, `license`, `sort_order`; separately sourced product assets, not invented dataset fields.                                                                                                                                                                                                                                             |
-| `travel_times`          | `dataset_version_id`, `from_place_id`, `to_place_id`, `minutes`, `distance_m`; composite primary key on version/from/to and composite FKs to places in that version. Preserve `mode`, units, method, source and computation date in release metadata.                                                                                                                        |
+| Table                   | Columns and constraints                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataset_versions`      | Numeric id; label, nullable publisher_version, checked_at, imported_at, unique manifest_sha256, file_hashes jsonb, status importing/ready, is_active (at most one ready active release). Do not pretend the check date is an official release version.                                                                                                      |
+| `places`                | dataset_version_id integer and id text from places.json.id form the primary key. name, nullable name_en, category/category_vi, district, address, lat/lon, coord_precision, description, indoor_outdoor, ticket_price_vnd (NOT NULL >= 0), price_level, typical_duration_min, nullable opening_hours_note. No numeric place key and no duplicate source_id. |
+| `place_opening_days`    | dataset_version_id, place_id text, weekday 1-7, closed NOT NULL; primary key version/place/weekday and composite FK to places. Seven rows per place.                                                                                                                                                                                                        |
+| `place_opening_periods` | dataset_version_id, place_id text, weekday, period_no, opens_minute, closes_minute; primary key version/place/weekday/period, FK to opening day. Start in opening day, end greater than start, nonoverlapping periods.                                                                                                                                      |
+| `menu_items`            | dataset_version_id integer and id text from menu_items.json.item_id form the primary key. place_id text, name, kind, price_vnd. Composite FK version/place to places; unique version/id/place for child ownership FKs. No numeric menu key and no duplicate source_id.                                                                                      |
+| `place_interests`       | dataset_version_id, place_id text, interest_code; primary key version/place/code and FK version/place. Preserve publisher vocabulary.                                                                                                                                                                                                                       |
+| `place_sources`         | Numeric metadata-row id (no published ID exists for this row), dataset_version_id, place_id text, url, covers text[]; composite FK version/place.                                                                                                                                                                                                           |
+| `place_photos`          | Numeric asset-row id, dataset_version_id, place_id text, url, attribution, license, sort_order; separately sourced assets with composite FK version/place.                                                                                                                                                                                                  |
+| `travel_times`          | dataset_version_id, from_place_id text, to_place_id text, minutes, distance_m; primary key version/from/to and two composite FKs to places in that version. Matrix mode/units/method/source/computation date stay in release metadata.                                                                                                                      |
 
 Retain all fields from the source, including nullable names/notes and source
 provenance. Check coordinates, enumerations, price level 1-4 and nonnegative
@@ -70,38 +77,37 @@ not be added again.
 
 ## Accounts, groups and trips
 
-| Table                 | Columns and constraints                                                                                                                                                                                                                               |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`               | `id`, unique `auth_subject uuid`, `display_name`, `created_at`. Passwords stay with Supabase Auth.                                                                                                                                                    |
-| `user_interests`      | `user_id`, `interest_code`; composite primary key. Free profile text, if introduced, is untrusted data.                                                                                                                                               |
-| `user_visited_places` | `user_id`, `place_id`, `visited_at`; composite key for the profile's visited-place set. Full check-in/review features are later scope.                                                                                                                |
-| `groups`              | `id`, `name`, `created_by`, `total_budget_vnd`, `revision`, `created_at`. Creator references `users`; creation also inserts membership in one transaction.                                                                                            |
-| `group_members`       | `group_id`, `user_id`, nullable `cap_vnd`, `joined_at`; composite primary key. A user may join multiple groups. Null is initial setup state only; each member must set their own cap before group actions, and every cap must be set before planning. |
-| `group_invites`       | `id`, `group_id`, `created_by`, unique `token_hash`, `expires_at`, nullable `revoked_at`. Store a hash, not the plaintext invite token. Join inserts membership idempotently under the invite's contract rules.                                       |
-| `trips`               | `id`, nullable `group_id`, `created_by`, `dataset_version_id`, `starts_on`, `ends_on`, `budget_mode`, nullable `individual_budget_vnd`, `revision`, `created_at`, `updated_at`. Scope and dataset are immutable; personal mode has no group.          |
-| `trip_days`           | `trip_id`, `dataset_version_id`, `local_date`, `starts_minute`, `ends_minute`, `start_place_id`; primary key trip/date. Composite FKs bind the request and first place to the same release. End minutes include next-day spillover.                   |
+| Table                 | Columns and constraints                                                                                                                                                                                                                                     |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`               | `id`, unique `auth_subject uuid`, `display_name`, `created_at`. Passwords stay with Supabase Auth.                                                                                                                                                          |
+| `user_interests`      | `user_id`, `interest_code`; composite primary key. Free profile text, if introduced, is untrusted data.                                                                                                                                                     |
+| `user_visited_places` | user_id, dataset_version_id, place_id text, visited_at; primary key user/version/place with composite FK to places. Profiles retain exact published IDs.                                                                                                    |
+| `groups`              | `id`, `name`, `created_by`, `total_budget_vnd`, `revision`, `created_at`. Creator references `users`; creation also inserts membership in one transaction.                                                                                                  |
+| `group_members`       | `group_id`, `user_id`, nullable `cap_vnd`, `joined_at`; composite primary key. A user may join multiple groups. Null means no personal cap and never blocks planning. A member may set/change/clear only their own cap; lowest non-null cap binds everyone. |
+| `group_invites`       | `id`, `group_id`, `created_by`, unique `token_hash`, `expires_at`, nullable `revoked_at`. Store a hash, not the plaintext invite token. Join inserts membership idempotently under the invite's contract rules.                                             |
+| `trips`               | `id`, nullable `group_id`, `created_by`, `dataset_version_id`, `starts_on`, `ends_on`, `budget_mode`, nullable `individual_budget_vnd`, `revision`, `created_at`, `updated_at`. Scope and dataset are immutable; personal mode has no group.                |
+| `trip_days`           | trip_id, dataset_version_id, local_date, starts_minute, ends_minute, start_place_id text; primary key trip/date. FKs bind trip/release and departure version/id. Same-date window: 0 <= starts_minute < ends_minute <= 1440.                                |
 
 The [trips contract](contract/trips.md) defines the web request shape. Enforce
 scope with DB checks: group mode has a group and no individual amount;
 individual mode has no group and a non-null individual amount. The creator
 is an immutable user FK; a group trip's creator must be the group's owner
-and a current member. Enforce that authorization before cap-readiness
-gates and recheck it in the creation transaction. A composite group/creator
+and a current member. Enforce that authorization and recheck it in the
+creation transaction; missing caps introduce no authorization/readiness gate. A composite group/creator
 FK to the group's ID/owner pair can enforce the same association, with the
 corresponding unique parent key. Personal trips never create a synthetic group or inherit another
 group's caps. Their requests and saved plans stay owner-only.
 
-Each trip pins a ready dataset version. Every day has a fixed first-stop
-place in that release, local date and activity window. Replace the earlier
-arbitrary `start_location` idea with `trip_days.start_place_id`: users arrange
-to arrive there, and that visit begins at `starts_minute`. Travel checks start
-between scheduled stops, not before each day's first visit. Validate opening
-at that instant on input; the complete visit/cost/weather checks remain in
-the validator. Do not parse free-text notes as opening rules.
+Each trip pins a ready dataset version. `trip_days.start_place_id` is the
+departure, not a mandatory first visit. It must exist in that release but
+need not be open/visited. Check travel from departure at starts_minute to
+the first stop, then between stops. No implicit pins, costs or return legs.
+Full actual visit/cost/weather checks remain in the shared validator; notes
+are not executable rules. This supersedes the 9 December first-stop design.
 
-Derive `starts_on`/`ends_on` from the first/last activity-date labels; encode
-overnight ending in `ends_minute`, which may exceed 1440. Require increasing
-unique dates and nonoverlapping converted windows. Read-only UTC timestamps
+Derive `starts_on`/`ends_on` from first/last activity-date labels. Require
+increasing unique dates and same-date windows ending at most at midnight;
+represent overnight activities by separate requested dates/windows. Read-only UTC timestamps
 derive from `Asia/Ho_Chi_Minh`, never from the host timezone.
 
 Group-mode trips reference `groups.total_budget_vnd` as their single budget
@@ -114,24 +120,23 @@ identical to this web schema.
 The creator is the fixed owner in this version (`created_by` maps to the
 API's `ownerId`). Only that owner edits the group name/total and manages
 invitations. Creation inserts an owner membership with null cap; joining
-inserts a member with null cap. Members may read setup information and set
-their own cap. Other group actions require the caller's cap, while group
-planning waits for every member's cap. Zero is valid; clients cannot clear a
-set cap back to null. Enforce those transitions in the write service and DB
-write path, with the group membership/cap checks in the same transaction.
+inserts a member with null cap. Null is a valid absent limit; members may
+set/change/clear their own cap. No cap gate applies. Zero remains a binding
+cap. Read current membership, minimum defined cap and total consistently;
+only the group total binds if all caps are null.
 
 Keep a unique group/user membership key. Group-context revision increments
 for changed name, total, cap or a new membership, not for unchanged values,
 invitation lifecycle or repeated joins. Invite tokens are random secrets;
 store only their hash, use a fixed seven-day lifetime and serialize joins
 with revocation/expiry checks. [The groups contract](contract/groups.md)
-defines roles, setup exceptions, response types and retry behavior.
+defines roles, optional caps, response types and retry behavior.
 
-At Save integration, re-read current group membership/readiness, caps and
+At Save v2, re-read current group membership, optional caps and
 total under a consistent lock before validation. A run snapshot does not
 override them. Updating the group does not rewrite saved plan costs. The
-existing Save contract must be updated separately before adding any new
-readiness response or check; its legacy fixtures remain unchanged.
+new [Save v2 contract](contract/save-plan-v2.md) defines the check order;
+frozen v1 behavior and legacy fixtures remain unchanged.
 
 Membership, caller and trip/group association are resolved from verified
 server context. Profile/model arguments cannot pick a different user or
@@ -140,25 +145,31 @@ group. Enforce "set my cap" in the API, including direct requests.
 ## Proposals, plans and agent runs
 
 These tables define the storage boundaries for B and C. Their endpoint and
-JSON schemas land in their own contract changes; per-person cost allocation
-must follow the travel-eval spending rules when supplied.
+JSON schemas follow [eval](contract/eval.md) and [Save v2](contract/save-plan-v2.md).
+Per-person cost allocation uses explicit item recipients and per-recipient qty.
 
-| Table                 | Columns and constraints                                                                                                                                                                                                                                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `proposals`           | `id`, `trip_id`, `trip_revision`, `owner_id`, `status` (`proposed`/`confirmed`), `day_frame jsonb`, `revision`, `created_at`, nullable `confirmed_at`. The trip revision is server-recorded.                                                                                                                               |
-| `proposal_places`     | `proposal_id`, `place_id`, `position`, `selection` (`keep`/`pin`/`remove`); primary key on proposal/place and unique proposal/position.                                                                                                                                                                                    |
-| `proposal_scores`     | `proposal_id`, `place_id`, `user_id`, `score` (0-10), `reason`; composite FK to the proposed place and primary key on proposal/place/user.                                                                                                                                                                                 |
-| `plans`               | `id`, `trip_id`, `trip_revision`, `owner_id`, nullable `proposal_id`, `dataset_version_id`, `status` (`draft`/`saved`), `revision`, nullable `warning jsonb`, `total_vnd`, nullable `request_snapshot jsonb`, `created_at`, nullable `saved_at`. Keep the request snapshot on Save; legacy fixture adaptation is separate. |
-| `plan_stops`          | `id`, `plan_id`, `dataset_version_id`, `position`, `place_id`, `starts_at`, `ends_at`; unique plan/position; end after start.                                                                                                                                                                                              |
-| `plan_stop_items`     | `id`, `stop_id`, `place_id`, `item_id`, `position`, `qty`, nullable `unit_price_vnd`; unique stop/position. Composite FKs bind the stop and selected item to the same place. Saved prices are server snapshots.                                                                                                            |
-| `plan_member_costs`   | `plan_id`, `user_id`, `cost_vnd`; composite primary key. Store only results from `compute_cost`.                                                                                                                                                                                                                           |
-| `weather_snapshots`   | `id`, `source`, `fetched_at`, forecast coverage, location and provider payload. Preserve the fixed-file hash or live forecast used by a run/Save.                                                                                                                                                                          |
-| `agent_runs`          | `id`, `trip_id`, `owner_id`, nullable `proposal_id`, nullable `best_plan_id`, `status`, `tool_calls`, `repair_rounds`, `active_ms`, model, context snapshot, `lease_token`, `lease_expires_at`, timestamps.                                                                                                                |
-| `agent_run_events`    | `run_id`, `sequence`, `event_type`, `recorded_at`, `active_ms`, `payload jsonb`; primary key run/sequence. Include raw model tool arguments, results, validation failures and token usage, without infrastructure secrets.                                                                                                 |
-| `idempotency_records` | `user_id`, `key`, `operation`, `resource_id`, `request_hash`, response status/body, `created_at`, `expires_at`; unique `(user_id, key)`, preserving the existing per-caller scope across plan IDs.                                                                                                                         |
+| Table                    | Columns and constraints                                                                                                                                                                                                                                                                                                    |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `proposals`              | `id`, `trip_id`, `trip_revision`, `owner_id`, `status` (`proposed`/`confirmed`), `day_frame jsonb`, `revision`, `created_at`, nullable `confirmed_at`. The trip revision is server-recorded.                                                                                                                               |
+| `proposal_places`        | proposal_id, dataset_version_id, place_id text, position, selection keep/pin/remove; primary key proposal/place, unique proposal/position; release bound to proposal trip and composite FK to places.                                                                                                                      |
+| `proposal_scores`        | `proposal_id`, `place_id`, `user_id`, `score` (0-10), `reason`; composite FK to the proposed place and primary key on proposal/place/user.                                                                                                                                                                                 |
+| `plans`                  | `id`, `trip_id`, `trip_revision`, `owner_id`, nullable `proposal_id`, `dataset_version_id`, `status` (`draft`/`saved`), `revision`, nullable `warning jsonb`, `total_vnd`, nullable `request_snapshot jsonb`, `created_at`, nullable `saved_at`. Keep the request snapshot on Save; legacy fixture adaptation is separate. |
+| `plan_stops`             | Numeric stop-row id, plan_id, dataset_version_id, position, place_id text, starts_at, ends_at; unique plan/position and id/version/place. Composite FKs bind plan/release and catalog version/place. End after start.                                                                                                      |
+| `plan_stop_items`        | Numeric line-row id, stop_id, dataset_version_id, place_id text, item_id text, position, qty, nullable unit_price_vnd; unique stop/position. FK stop/version/place binds owning stop; FK version/item/place binds exact menu and ownership. Qty is per recipient; saved prices are server snapshots.                       |
+| `plan_item_recipients`   | `plan_id`, `stop_item_id`, `user_id`; primary key item/user. Composite FKs bind line to its plan and user to the plan participant snapshot; persist expanded recipients even when input omitted for.                                                                                                                       |
+| `plan_participants`      | plan_id integer, user_id integer, alias text NOT NULL, nullable cap_vnd; unique plan/user and plan/alias. Private saved-revision participant snapshot copied from the trusted immutable run map; never a global membership alias or browser-visible map.                                                                   |
+| `plan_member_costs`      | `plan_id`, `user_id`, `cost_vnd`; composite primary key. Store only results from `compute_cost`.                                                                                                                                                                                                                           |
+| `weather_snapshots`      | `id`, `source`, `fetched_at`, forecast coverage, location and provider payload. Preserve the fixed-file hash or live forecast used by a run/Save.                                                                                                                                                                          |
+| `agent_runs`             | `id`, `trip_id`, `owner_id`, nullable `proposal_id`, nullable `best_plan_id`, `status`, `tool_calls`, `repair_rounds`, `active_ms`, model, context snapshot, `lease_token`, `lease_expires_at`, timestamps.                                                                                                                |
+| `agent_run_participants` | run_id integer, user_id integer, alias text NOT NULL; primary key run/user and unique run/alias. Application user FK and one immutable authorized participant map per web run; individual me or group m1/m2 by initial ascending userId order. No CLI fake-account rows.                                                   |
+| `agent_run_events`       | `run_id`, `sequence`, `event_type`, `recorded_at`, `active_ms`, `payload jsonb`; primary key run/sequence. Include raw model tool arguments, results, validation failures and token usage, without infrastructure secrets.                                                                                                 |
+| `idempotency_records`    | `user_id`, `key`, `operation`, `resource_id`, `request_hash`, response status/body, `created_at`, `expires_at`; unique `(user_id, key)`, preserving the existing per-caller scope across plan IDs.                                                                                                                         |
 
-Where a child repeats `dataset_version_id` or `place_id`, add the matching
-composite unique key on its parent and a composite FK. This prevents mixing
+Every catalog reference uses the original text ID and pinned release.
+Where a child repeats dataset_version_id/place_id/item_id, use matching
+parent composite unique keys and FKs, never a FK to a globally unique text
+id alone. Scores may inherit release through their proposal_places parent.
+Numeric stop/line/proposal IDs identify authored rows, not catalog aliases. This prevents mixing
 releases or ordering an item from another place. A plan's dataset version
 must match its trip, and a proposal linked to a plan must belong to that same
 trip and plan owner. In a shared trip, the run/plan owner need not be the trip
@@ -178,8 +189,18 @@ planning/Save behavior, including personal-plan support, in its own contract
 changes before implementation; do not invent anchors/snapshots for legacy
 Save fixtures or silently change their versioned behavior.
 
-Run context captures the member IDs, caps, trip revision, dataset and weather
-used for that run. It is audit evidence, not authority to override the current
+Run context captures numeric user/group/trip/plan IDs, caps, trip revision,
+dataset/weather and the immutable alias-to-numeric-user mapping specified
+in [eval.md](contract/eval.md#application-ids-and-member-aliases). Group
+membership continues to use numeric user_id, never m1/m2. Each run maps a
+unique alias to exactly one authorized user and vice versa; copy the map to
+private plan/revision snapshots. Raw tool logs/results use aliases, HTTP
+recipients/costs use numeric users. Map changes or changed participant sets
+require new run/confirmation; cap/total changes do not renumber aliases.
+CLI aliases refer only to request-local in-memory participants; any internal
+keys stay local, not persisted as application users. Eval requestId is text
+correlation data, not a FK to numeric trip/plan. Never expose the map through
+group/trip metadata, PlanV2/requestSnapshot or model payloads. This is audit evidence, not authority to override the current
 Save checks. Tool/session identity stays outside model-controlled arguments.
 Privacy filters apply before prompt logging; operational correlation IDs do
 not authorize access to prompts or drafts.
@@ -189,11 +210,11 @@ not authorize access to prompts or drafts.
 1. Read `data/README.md`, hash the source bytes and validate JSON types,
    duplicate IDs, menu ownership, opening periods and matrix dimensions.
 2. Start one import transaction and acquire a lock for the manifest. An
-   existing ready manifest returns its existing mapping without inserts.
-3. Insert the release, places and menus, preserving `source_id` and all
-   published values. Allocate numeric identities in a deterministic source
-   order on the first import; sequence order is not the mapping interface.
-4. Resolve all menu/matrix references through the imported source-ID map.
+   existing ready manifest returns its existing release without inserts.
+3. Insert places.id and menu_items.id directly from published string IDs;
+   insert place_id from the published menu parent string. No catalog identity
+   sequence, alternate key or source-to-number map is created.
+4. Resolve all menu/matrix references by exact text IDs in that release.
    Insert seven opening-day records per place, their periods, interests,
    sources and directed travel rows. Preserve closed days explicitly.
 5. Check counts (currently 150 places, 602 menu items, 22,500 travel rows)
@@ -248,7 +269,7 @@ replay external model work as though it were free.
 
 ## Indexes and access
 
-- Unique source keys and composite FK keys as described above.
+- Composite version/original-ID primary keys and versioned FKs above.
 - Search indexes on release/category, release/district and
   release/price-level; opening-period lookup on place/weekday.
 - Member lookup on user/group, trip lookup on group, proposal lookup on
@@ -259,12 +280,15 @@ replay external model work as though it were free.
   role the required operations and reserve migrations/import for another
   role. Backend permission checks remain mandatory even with DB isolation.
 
-## Remaining contract inputs
+## Contract integration status
 
-The exact travel-eval request/plan format, item allocation, start-point travel
-semantics and weather beyond forecast must be settled from the published
-eval guide and contract before implementing those policies. Persisted group
-memberships now have the agreed cap-setup gate; do not guess or rewrite the
-format/optional fields of external eval requests. This design does not
-authorize guessed spending rules, validator changes or changes to existing
-contract tests.
+The 10 December [eval contract](contract/eval.md) now defines original
+string catalog identity, departure travel, optional/minimum caps, recipient quantities,
+forecast window and file outputs. [Save v2](contract/save-plan-v2.md) specifies
+new planning Save; legacy v1 is unchanged. Persist run/saved effective asOf,
+alias map, participant set and weather evidence for reproduction. The new
+accounts/planning/alias tables above remain future migrations. Catalog
+migration 001 must remain unchanged; original-ID keys and versioned
+references require a forward migration. The published catalog, checker, dev set
+and legacy Save fixtures/tests remain untouched; catalog tests follow the
+published manifest and revised identity contract.

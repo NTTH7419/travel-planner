@@ -1,6 +1,7 @@
 # PA#3 architecture decisions
 
-Decision date: 9 December 2026. The selected stack is React, Vite and React
+Decision date: 9 December 2026; eval alignment revised 10 December 2026.
+The selected stack is React, Vite and React
 Router Framework Mode, backed by Fastify, Supabase PostgreSQL and Supabase
 Auth, with the web application deployed on Vercel.
 
@@ -10,9 +11,11 @@ implementation; this document does not change [the Save contract](contract/save-
 The [places contract](contract/places.md) specifies catalog search, separate
 filter metadata and details, including price ranges and opening-time overlap.
 The [groups contract](contract/groups.md) specifies membership, invitation
-links, owner-managed totals and mandatory cap setup.
+links, owner-managed totals and optional/clearable member caps.
 The [trips contract](contract/trips.md) specifies private personal requests,
-shared group requests and a fixed first visit for each activity day.
+shared group requests and a departure place/time for each activity day.
+The [eval contract](contract/eval.md) defines shared validation, tools and CLI;
+[Save v2](contract/save-plan-v2.md) defines the new personal/group Save flow.
 
 ## Frontend and routing
 
@@ -22,16 +25,17 @@ route error boundaries. The initial rendering strategy is SPA mode with
 `ssr: false`, retaining Fastify as the backend. Framework Mode and SPA mode
 are compatible; this is not React Router Data Mode.
 
-Route `clientLoader` and `clientAction` functions call `/v1` through a shared
+Route `clientLoader` and `clientAction` functions call the versioned API
+(`/v1` resources and `/v2` Save) through a shared
 HTTP client that attaches the current Bearer token and interprets problem
 details. Browser route guards improve navigation, while API checks enforce
 access. Build-time shell rendering must be safe without browser globals or
 user credentials; it must not fetch private application data.
 
-The public origin serves the client build and routes `/v1` to the Fastify
+The public origin serves the client build and routes `/v1` and `/v2` to Fastify's
 function. API routing takes precedence over SPA fallback, so an unknown API
 path still returns problem details rather than `index.html`. Client assets
-are served as static build output. Local development proxies `/v1` to the
+are served as static build output. Local development proxies both API prefixes to
 local Fastify server. Deployment configuration must verify direct navigation
 and refresh on nested web routes as well as API errors.
 
@@ -53,9 +57,15 @@ the public deployment. Test doubles replace the model, clock and weather.
 
 The CLI calls the same `propose` and `build` services as HTTP handlers. Its
 data adapter reads the requested folder and fixed weather rather than the
-production DB or live forecast. Source-ID translation happens at the eval
-boundary. Numeric DB IDs must never be guessed from a source ID or an array
-position. See [database design](database-design.md).
+production DB or live forecast. Exact original string place/menu IDs are
+shared by HTTP, domain, database, tools and JSONL, scoped to dataset version.
+There is no numeric catalog-ID mapping or redundant sourceId field. User,
+group, trip and plan identity remains numeric. Each authorized web run
+captures a private immutable bijection from numeric participant user IDs to
+member aliases (personal me; group m1/m2 by initial ascending userId).
+Adapters translate recipients, code-computed costs, interests/profile keys,
+member-specific diagnostics and time representation through that captured
+context. Alias suffixes never determine account IDs or access. See [database design](database-design.md).
 
 ## Authentication and authorization
 
@@ -76,7 +86,7 @@ Prompts are assembled from an explicit allowlist of places and interests.
 Names, email addresses, access tokens and infrastructure credentials are
 excluded. Profile text cannot override tool, budget or execution rules.
 
-## Group budgets and cap setup
+## Group budgets and optional caps
 
 The group total is the single group-mode budget authority. Group trips reference
 the group rather than store an independently editable group budget. The
@@ -84,20 +94,21 @@ limit covers a whole schedule across all days and is not debited by Save.
 Only the creator/owner edits the total or manages invitations; no one can
 edit another member's cap, including the owner.
 
-New memberships, including the creator's, start with null cap. Setup reads
-and self-cap assignment remain available; other operations in that group
-require the caller's cap. Group planning waits for all members to set caps.
-Caps can be changed but not cleared to null. A new join therefore pauses
-planning readiness until that member completes setup.
+New memberships, including the creator's, start with null cap, meaning no
+personal cap. Members may set, change or clear their own cap. Null never
+blocks an authorized operation or planning; zero remains a binding zero.
+The smallest defined cap binds every member; with no caps only the group
+total binds. A new join changes participants and requires fresh run context,
+not cap onboarding.
 
 Invitations are reusable for seven days and can be revoked by the owner.
 Joining requires real sign-in and does not reset an existing member's cap.
 Current group total, caps and membership are rechecked at Save integration;
 previously saved costs remain unchanged until another successful Save.
-New planning/readiness errors must be documented in the appropriate endpoint
-contract first, preserving the existing Save version policy and fixtures.
+New planning errors follow Save v2, preserving the frozen Save v1 contract,
+version policy and fixtures.
 
-## Trip requests and first visits
+## Trip requests and departures
 
 Personal trips have no group, use the owner's individual amount and remain
 private even after their plans are saved. Group trips use their group's
@@ -105,31 +116,43 @@ current membership, total and caps. Only the group's owner can create
 a group request, and only that request's creator edits it. Another eligible member may
 start their own private proposal/draft for the same shared request.
 
-Creating a trip stores its dates, activity windows, fixed first places and
-pinned dataset, without calling the model. Users separately start AI planning
-and complete both confirmations. Each first place is the first actual stop
-at the specified start time, with no system-planned travel to it. Users
-arrange arrival themselves; the first visit still undergoes all applicable
-validation. Fixed starts cannot be removed through proposal/manual editing.
+Creating a trip stores dates, same-date activity windows, departure places
+and pinned dataset without calling the model. Users separately start AI
+planning and complete both confirmations. A departure need not be open or
+visited. Check directed travel from departure/time to the first actual stop,
+then each later stop; repeat from the requested departure each day. No
+automatic first-place pin, admission charge, return leg or inter-day travel.
+Use separate date/windows for overnight activities.
 
 Trip edits advance request revision; proposals/drafts bind to their source
 revision and must not be used as current after that changes. Previously
-saved request/cost snapshots remain unchanged. B's planning contracts must
-specify revision handling and private personal Save explicitly: the frozen
-PA#2 Save contract currently assumes a group and must not be silently
-reinterpreted by these new request endpoints.
+saved request/cost snapshots remain unchanged. Save v2 specifies stale
+context, current budgets, participant allocation and personal saved privacy.
+The frozen PA#2 Save v1 remains unchanged and cannot save new PA#3 plans.
 
-The web request schema is now specified. Exact travel-eval wire formats
-remain adapter work once the published guide is available; both entry points
-call the same domain services. Personal trusted context uses `groupId: null`
+The published 10 December eval format is specified in the eval contract.
+HTTP, domain, tools and JSONL use the same original string catalog IDs.
+HTTP uses UTC instants while eval uses local times; user/group/trip/plan
+IDs remain numeric. The same alias may represent different people in
+different requests; retries/resumes keep their original map, and membership
+changes require a new run/confirmation rather than silently renumbering it.
+Caps/total changes only trigger fresh budget validation. CLI aliases stay
+verbatim and request-local, with no production account lookup or persisted
+fake user. Both entry points call the same domain services under
+[the identity mapping contract](contract/eval.md#application-ids-and-member-aliases). Personal
+trusted context uses `groupId: null`
 and never a fake singleton group.
 
 ## Database and catalog
 
 Use Supabase PostgreSQL for the catalog and all mutable application state.
-Keep the original published JSON and scorer in the repository unchanged.
-An explicit import operation verifies hashes, validates references, allocates
-numeric IDs and records source IDs, then commits the catalog atomically.
+Keep the published scorer and catalog files byte for byte unchanged.
+The target import verifies hashes, validates references and stores exact
+published place/menu string IDs, then commits the catalog atomically.
+Identity and every catalog relationship are scoped by dataset version.
+The catalog store/importer require an original-ID update and a forward
+migration for existing numeric catalogs. Production HTTP catalog composition
+remains subsequent work; default Save v1 seeds remain unchanged.
 Imports never run during request handling or server startup.
 Only complete places can be published: a non-null admission price, all seven
 weekday records and a nonempty priced menu are required. Zero prices and
@@ -177,7 +200,8 @@ inside a consistent transaction. Only `compute_cost` provides amounts. See
 Weather is injected: fixed files for tests/CLI, Open-Meteo for production.
 Capture the forecast used in a run for reproducibility. Store UTC instants
 and interpret trip dates/opening periods in `Asia/Ho_Chi_Minh`. The contract
-must define handling of dates outside the forecast window.
+defines the asOf-through-asOf+6 window; outside it only rain checks are
+skipped. Missing in-window weather is a provider/data failure, never dry.
 
 ## Deployment and secrets
 
@@ -228,10 +252,11 @@ agent quotas, both privacy gates and Save idempotency on the deployment.
    both confirmations; C implements tools and the bounded agent.
 4. A integrates CLI/eval and submission after B/C handoffs.
 
-The travel-eval README, scorer, requests and fixed weather are not present
-yet. Their exact wire formats and spending semantics must be checked before
-implementing the eval adapter and finalizing plan-allocation rules. The web
-trip schema is defined independently in its contract. Model/provider, spending cap,
+The travel-eval README, scorer, 12 requests and frozen weather are now in
+`data/travel-eval/`. Their adapter/allocation rules are specified, not yet
+implemented. The checker expects per-place checked_at, absent from the
+published catalog; resolve that mismatch before a scored run. See the eval
+contract. Model/provider, spending cap,
 photo sources, exact package versions and deployment configuration remain
 implementation work. This decision does not claim a deployment URL or a
 working CLI.
