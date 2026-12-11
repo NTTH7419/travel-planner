@@ -80,23 +80,30 @@ is a string correlation key rather than a numeric trip/plan ID. See the
 The imported source files are in [data/](data/README.md): 150 places, 602 menu
 items and a 150-by-150 motorbike matrix. The publisher records **24 November
 2026** as the check date; the supplied files contain no separate release
-version. Identify this copy by that date and the SHA-256 manifest below,
-rather than claiming an official version that was not supplied.
+version. On 11 December 2026 the user explicitly approved adding
+checked_at: "2026-11-24" to all 150 places directly in data/places.json.
+This is now a team-annotated catalog, not a byte-identical published copy.
+Original values are unchanged; the SHA-256 table below describes current
+files, not an official newly published version.
 
 | File                           | SHA-256                                                            |
 | ------------------------------ | ------------------------------------------------------------------ |
 | `data/README.md`               | `cae5ae329e0ab99f6e5f46861bd0da2ec8e6ee68b4df20d362fa29da3fba1dd7` |
-| `data/places.json`             | `b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730` |
+| `data/places.json`             | `7c0662464079a04d4e061283369c872c7d2797c6f456e9202fdcb0e6eb5f0b3b` |
 | `data/menu_items.json`         | `39614f40b9ee016cd1ba3cf79878c4f6db7780c322bb644f7c0c4f0db355a26c` |
 | `data/travel_time_matrix.json` | `9a00dd2ccc3e06c3c570f0761e1c9503e12f9b0cb90346dfef3d80eb08be7a46` |
 
 The published scorer, 12 dev requests and frozen weather are in
 [data/travel-eval/](data/travel-eval/README.md). The CLI must read weather
-from its supplied data folder. The checker expects checked_at, absent from
-the published places; resolve this data mismatch before a scored run. The
-checker and dev-set files remain unchanged.
+from its supplied data folder. The added checked_at supplies the field the
+checker reads as checkedOn. The original places.json SHA-256 was
+`b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730`;
+publishedManifest in catalog.release.ts retains that baseline, while
+catalogManifest is the approved annotated default. The checker and dev-set
+files remain unchanged. This local metadata addition is not an official
+correction or evidence that the lecturer has waived byte-for-byte comparison.
 The dataset contains no photo URLs; photos require separately sourced assets
-with attribution. Published files must remain byte for byte unchanged.
+with attribution. All other published files remain byte for byte unchanged.
 
 ## Catalog migrations and import
 

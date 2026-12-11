@@ -289,6 +289,12 @@ new planning Save; legacy v1 is unchanged. Persist run/saved effective asOf,
 alias map, participant set and weather evidence for reproduction. The new
 accounts/planning/alias tables above remain future migrations. Catalog
 migration 001 is unchanged; forward 002 implements original-ID keys and
-versioned references. The published catalog, checker, dev set
+versioned references. The checker, dev set, other published catalog files
 and legacy Save fixtures/tests remain untouched; catalog tests follow the
-published manifest and revised identity contract.
+approved local manifest and revised identity contract.
+The user-approved 11 December local catalog annotation supplies per-place
+checked_at: "2026-11-24" and changes its trusted file/manifest fingerprint.
+Keep the original published fingerprint as provenance. Import creates a new
+release for this annotated manifest; existing pinned releases are untouched.
+The common check date remains in release metadata; no per-place SQL schema
+change is required for this uniform eval-only metadata addition.

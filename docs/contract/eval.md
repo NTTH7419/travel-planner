@@ -14,7 +14,9 @@ in the eval guide is not the pricing rule for the product owners' catalog.
 ## 1. Sources, identity and adapters
 
 - Preserve the published checker, requests, weather and catalog byte for
-  byte. Use the real catalog, not the fictional `fixtures/`, for product
+  byte by default. The user-approved 11 December local exception adds only
+  checked_at: "2026-11-24" to each place and updates the current catalog SHA;
+  retain original hashes and label this as team-annotated, not published. Use the real catalog, not the fictional `fixtures/`, for product
   runs and reported results. `dataset.json` is optional for shared data.
 - HTTP, tools, eval JSONL and database catalog keys use the exact published
   string IDs, such as p001 and p001-m1. No numeric surrogate or redundant
@@ -405,13 +407,17 @@ node data/travel-eval/eval.mjs --data data --requests data/travel-eval/dev-set/r
 Eval exit 0 means the bar is met, 1 means failures, 2 means invalid inputs.
 Preserve stdout/stderr and the exit code; nonzero cannot be ignored in CI.
 
-**Known published-data mismatch:** the supplied checker maps checkedOn
-from p.checked_at, absent from the published catalog. Resolve this mismatch
-with an official correction or explicit clarification before a scored run;
-do not invent a date or silently change published files. Missing
-data/weather.json is a separate setup error; copy unmodified dev weather
-into the runtime data folder. A passing --check-data is not an agent-run
-PASS or evidence of valid plans.
+**Published mismatch and approved local annotation:** the supplied checker
+maps checkedOn from p.checked_at, absent from the original catalog. With
+the user's explicit approval on 11 December, data/places.json now adds
+checked_at: "2026-11-24" to all 150 entries and the current trusted SHA is
+updated. Original values and the original published fingerprint are retained
+for provenance. This resolves the date-metadata data check locally when the
+published dev weather is supplied; it is not a new official catalog release
+or a waiver of the lecturer's byte-for-byte comparison. The checker and dev
+files remain untouched. Missing data/weather.json is still a separate setup
+error; tests may copy unmodified dev weather into a temporary data directory.
+A passing --check-data is not an agent-run PASS or evidence of valid plans.
 
 Required implementation verification: original string IDs in HTTP, domain,
 JSONL and storage, numeric catalog-ID rejection and different matrix order; per-recipient/default quantities;
