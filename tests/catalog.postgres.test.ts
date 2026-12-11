@@ -20,6 +20,7 @@ import {
 } from "../src/places/catalog.importer.js";
 import {
   CATALOG_FILES,
+  catalogManifest,
   publishedManifest,
   verifyCatalogFiles,
 } from "../src/places/catalog.release.js";
@@ -30,7 +31,7 @@ const verified = verifyCatalogFiles(dataDir);
 const temporary = mkdtempSync(join(tmpdir(), "travel-catalog-test-"));
 const changedData = join(temporary, "catalog");
 cpSync(dataDir, changedData, { recursive: true });
-// A new trusted test manifest, without touching the published catalog inputs.
+// A new trusted test manifest, without touching the approved catalog inputs.
 writeFileSync(
   join(changedData, "README.md"),
   "A different checked catalog copy\n",
@@ -43,7 +44,7 @@ writeFileSync(
   join(changedData, "menu_items.json"),
   JSON.stringify(changedMenus),
 );
-const changedManifest = structuredClone(publishedManifest);
+const changedManifest = structuredClone(catalogManifest);
 changedManifest.fileHashes["README.md"] = createHash("sha256")
   .update(readFileSync(join(changedData, "README.md")))
   .digest("hex");
@@ -171,7 +172,7 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
       is_active: false,
       publisher_version: null,
       manifest_sha256: verified.manifestSha256,
-      file_hashes: publishedManifest.fileHashes,
+      file_hashes: catalogManifest.fileHashes,
       matrix_metadata: {
         mode: verified.data.matrix.mode,
         unit: verified.data.matrix.unit,
@@ -322,7 +323,7 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
     await expect(importCatalog(neverConnect, changedData)).rejects.toThrow(
       "SHA-256 mismatch",
     );
-    const badCounts = structuredClone(publishedManifest);
+    const badCounts = structuredClone(catalogManifest);
     badCounts.counts.menuItems++;
     await expect(
       importCatalog(neverConnect, dataDir, { manifest: badCounts }),
@@ -478,14 +479,23 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
     await db.execute("ROLLBACK");
   });
 
-  it("keeps the published catalog bytes unchanged during import", () => {
+  it("keeps the approved annotated catalog bytes unchanged during import", () => {
     for (const file of CATALOG_FILES) {
       expect(
         createHash("sha256")
           .update(readFileSync(join(dataDir, file)))
           .digest("hex"),
-      ).toBe(publishedManifest.fileHashes[file]);
+      ).toBe(catalogManifest.fileHashes[file]);
     }
+  });
+
+  it("distinguishes the approved annotation from the original published fingerprint", () => {
+    expect(catalogManifest.fileHashes["places.json"]).not.toBe(
+      publishedManifest.fileHashes["places.json"],
+    );
+    expect(() => verifyCatalogFiles(dataDir, publishedManifest)).toThrow(
+      "SHA-256 mismatch: places.json",
+    );
   });
 
   it("allows a separate backend role to read but not write catalog tables", async () => {

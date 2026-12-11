@@ -37,6 +37,19 @@ export const publishedManifest: CatalogManifest = {
   counts: { places: 150, menuItems: 602, travelTimes: 22500 },
 };
 
+// Keep the publisher's fingerprints above as provenance. The user explicitly
+// approved adding checked_at to data/places.json on 2026-12-11; this annotated
+// catalog is the runtime default, not a byte-identical publisher release.
+export const catalogManifest: CatalogManifest = {
+  ...structuredClone(publishedManifest),
+  label: "Catalog with team-added checked_at metadata (2026-12-11)",
+  fileHashes: {
+    ...publishedManifest.fileHashes,
+    "places.json":
+      "7c0662464079a04d4e061283369c872c7d2797c6f456e9202fdcb0e6eb5f0b3b",
+  },
+};
+
 export function parseManifest(value: unknown): CatalogManifest {
   const manifest = value as CatalogManifest | null;
   if (
@@ -75,7 +88,7 @@ export interface VerifiedCatalog {
 
 export function verifyCatalogFiles(
   directory: string,
-  expected: CatalogManifest = publishedManifest,
+  expected: CatalogManifest = catalogManifest,
 ): VerifiedCatalog {
   const manifest = parseManifest(expected);
   const files = new Map<CatalogFile, Buffer>();

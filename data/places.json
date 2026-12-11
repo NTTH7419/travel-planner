@@ -1,6 +1,7 @@
 [
   {
     "id": "p001",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Chứng tích Chiến tranh",
     "name_en": "War Remnants Museum",
     "category": "museum",
@@ -92,6 +93,7 @@
   },
   {
     "id": "p002",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Lịch sử Thành phố Hồ Chí Minh",
     "name_en": "Museum of Vietnamese History - Ho Chi Minh City",
     "category": "museum",
@@ -203,6 +205,7 @@
   },
   {
     "id": "p003",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Mỹ thuật Thành phố Hồ Chí Minh",
     "name_en": "Ho Chi Minh City Museum of Fine Arts",
     "category": "museum",
@@ -295,6 +298,7 @@
   },
   {
     "id": "p004",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Thành phố Hồ Chí Minh",
     "name_en": "Ho Chi Minh City Museum (Gia Long Palace)",
     "category": "museum",
@@ -386,6 +390,7 @@
   },
   {
     "id": "p005",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Phụ nữ Nam Bộ",
     "name_en": "Southern Women's Museum",
     "category": "museum",
@@ -497,6 +502,7 @@
   },
   {
     "id": "p006",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Phở",
     "name_en": "Pho Museum",
     "category": "museum",
@@ -576,6 +582,7 @@
   },
   {
     "id": "p007",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Y học cổ truyền Việt Nam (FITO Museum)",
     "name_en": "FITO Museum of Traditional Vietnamese Medicine",
     "category": "museum",
@@ -668,6 +675,7 @@
   },
   {
     "id": "p008",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Tôn Đức Thắng",
     "name_en": "Ton Duc Thang Museum",
     "category": "museum",
@@ -776,6 +784,7 @@
   },
   {
     "id": "p009",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Không quân phía Nam",
     "name_en": "Vietnam People's Air Force Museum (Ho Chi Minh City)",
     "category": "museum",
@@ -887,6 +896,7 @@
   },
   {
     "id": "p010",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Lực lượng Vũ trang miền Đông Nam Bộ",
     "name_en": "Museum of the Armed Forces of Eastern South Vietnam",
     "category": "museum",
@@ -989,6 +999,7 @@
   },
   {
     "id": "p011",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Tranh 3D Artinus",
     "name_en": "Artinus 3D Art Museum",
     "category": "museum",
@@ -1075,6 +1086,7 @@
   },
   {
     "id": "p012",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Áo Dài",
     "name_en": "Ao Dai Museum",
     "category": "museum",
@@ -1159,6 +1171,7 @@
   },
   {
     "id": "p013",
+    "checked_at": "2026-11-24",
     "name": "Dinh Độc Lập",
     "name_en": "Independence Palace",
     "category": "landmark",
@@ -1245,6 +1258,7 @@
   },
   {
     "id": "p014",
+    "checked_at": "2026-11-24",
     "name": "Bưu điện Trung tâm Sài Gòn",
     "name_en": "Saigon Central Post Office",
     "category": "landmark",
@@ -1331,6 +1345,7 @@
   },
   {
     "id": "p015",
+    "checked_at": "2026-11-24",
     "name": "Nhà thờ Đức Bà Sài Gòn (Vương cung Thánh đường Chính tòa Đức Mẹ Vô nhiễm Nguyên tội)",
     "name_en": "Saigon Notre-Dame Cathedral Basilica",
     "category": "landmark",
@@ -1457,6 +1472,7 @@
   },
   {
     "id": "p016",
+    "checked_at": "2026-11-24",
     "name": "Nhà hát Thành phố Hồ Chí Minh",
     "name_en": "Saigon Opera House (Municipal Theatre)",
     "category": "landmark",
@@ -1543,6 +1559,7 @@
   },
   {
     "id": "p017",
+    "checked_at": "2026-11-24",
     "name": "Phố đi bộ Nguyễn Huệ",
     "name_en": "Nguyen Hue Walking Street",
     "category": "landmark",
@@ -1629,6 +1646,7 @@
   },
   {
     "id": "p018",
+    "checked_at": "2026-11-24",
     "name": "Đường sách Thành phố Hồ Chí Minh (Đường sách Nguyễn Văn Bình)",
     "name_en": "Saigon Book Street",
     "category": "landmark",
@@ -1721,6 +1739,7 @@
   },
   {
     "id": "p019",
+    "checked_at": "2026-11-24",
     "name": "Chung cư 42 Nguyễn Huệ",
     "name_en": "The Café Apartments (42 Nguyen Hue)",
     "category": "landmark",
@@ -1806,6 +1825,7 @@
   },
   {
     "id": "p020",
+    "checked_at": "2026-11-24",
     "name": "Hồ Con Rùa (Công trường Quốc tế)",
     "name_en": "Turtle Lake",
     "category": "landmark",
@@ -1896,6 +1916,7 @@
   },
   {
     "id": "p021",
+    "checked_at": "2026-11-24",
     "name": "Landmark 81 SkyView",
     "name_en": "Landmark 81 SkyView",
     "category": "landmark",
@@ -1987,6 +2008,7 @@
   },
   {
     "id": "p022",
+    "checked_at": "2026-11-24",
     "name": "Saigon Skydeck (Tháp Bitexco)",
     "name_en": "Saigon Skydeck - Bitexco Financial Tower",
     "category": "landmark",
@@ -2072,6 +2094,7 @@
   },
   {
     "id": "p023",
+    "checked_at": "2026-11-24",
     "name": "Khu di tích Địa đạo Củ Chi - Bến Đình",
     "name_en": "Cu Chi Tunnels (Ben Dinh)",
     "category": "landmark",
@@ -2165,6 +2188,7 @@
   },
   {
     "id": "p024",
+    "checked_at": "2026-11-24",
     "name": "Cầu Ánh Sao",
     "name_en": "Starlight Bridge",
     "category": "landmark",
@@ -2244,6 +2268,7 @@
   },
   {
     "id": "p025",
+    "checked_at": "2026-11-24",
     "name": "Chùa Ngọc Hoàng (Phước Hải Tự)",
     "name_en": "Jade Emperor Pagoda",
     "category": "religious_site",
@@ -2350,6 +2375,7 @@
   },
   {
     "id": "p026",
+    "checked_at": "2026-11-24",
     "name": "Nhà thờ Tân Định (Giáo xứ Thánh Tâm Chúa Giêsu)",
     "name_en": "Tan Dinh Church",
     "category": "religious_site",
@@ -2438,6 +2464,7 @@
   },
   {
     "id": "p027",
+    "checked_at": "2026-11-24",
     "name": "Chùa Vĩnh Nghiêm",
     "name_en": "Vinh Nghiem Pagoda",
     "category": "religious_site",
@@ -2530,6 +2557,7 @@
   },
   {
     "id": "p028",
+    "checked_at": "2026-11-24",
     "name": "Chùa Giác Lâm",
     "name_en": "Giac Lam Pagoda",
     "category": "religious_site",
@@ -2614,6 +2642,7 @@
   },
   {
     "id": "p029",
+    "checked_at": "2026-11-24",
     "name": "Đền Sri Mariamman (Chùa Bà Mariamman)",
     "name_en": "Mariamman Hindu Temple",
     "category": "religious_site",
@@ -2693,6 +2722,7 @@
   },
   {
     "id": "p030",
+    "checked_at": "2026-11-24",
     "name": "Chùa Bà Thiên Hậu (Tuệ Thành Hội Quán)",
     "name_en": "Thien Hau Temple",
     "category": "religious_site",
@@ -2779,6 +2809,7 @@
   },
   {
     "id": "p031",
+    "checked_at": "2026-11-24",
     "name": "Hội quán Nghĩa An (Miếu Quan Đế / Chùa Ông)",
     "name_en": "Nghia An Assembly Hall",
     "category": "religious_site",
@@ -2865,6 +2896,7 @@
   },
   {
     "id": "p032",
+    "checked_at": "2026-11-24",
     "name": "Nhà thờ Cha Tam (Nhà thờ Thánh Phanxicô Xaviê)",
     "name_en": "St. Francis Xavier Church (Cha Tam Church)",
     "category": "religious_site",
@@ -3013,6 +3045,7 @@
   },
   {
     "id": "p033",
+    "checked_at": "2026-11-24",
     "name": "Chùa Xá Lợi",
     "name_en": "Xa Loi Pagoda",
     "category": "religious_site",
@@ -3118,6 +3151,7 @@
   },
   {
     "id": "p034",
+    "checked_at": "2026-11-24",
     "name": "Nhà thờ Huyện Sỹ (Nhà thờ Thánh Philipphê)",
     "name_en": "Huyen Sy Church",
     "category": "religious_site",
@@ -3203,6 +3237,7 @@
   },
   {
     "id": "p035",
+    "checked_at": "2026-11-24",
     "name": "Chùa Bửu Long",
     "name_en": "Buu Long Pagoda",
     "category": "religious_site",
@@ -3283,6 +3318,7 @@
   },
   {
     "id": "p036",
+    "checked_at": "2026-11-24",
     "name": "Thánh đường Hồi giáo Jamia Al-Musulman (Masjid Musulman)",
     "name_en": "Saigon Central Mosque",
     "category": "religious_site",
@@ -3360,6 +3396,7 @@
   },
   {
     "id": "p037",
+    "checked_at": "2026-11-24",
     "name": "Thảo Cầm Viên Sài Gòn",
     "name_en": "Saigon Zoo and Botanical Gardens",
     "category": "park_nature",
@@ -3454,6 +3491,7 @@
   },
   {
     "id": "p038",
+    "checked_at": "2026-11-24",
     "name": "Công viên Tao Đàn",
     "name_en": "Tao Dan Park",
     "category": "park_nature",
@@ -3547,6 +3585,7 @@
   },
   {
     "id": "p039",
+    "checked_at": "2026-11-24",
     "name": "Công viên 23 tháng 9",
     "name_en": "September 23rd Park",
     "category": "park_nature",
@@ -3625,6 +3664,7 @@
   },
   {
     "id": "p040",
+    "checked_at": "2026-11-24",
     "name": "Công viên Lê Văn Tám",
     "name_en": "Le Van Tam Park",
     "category": "park_nature",
@@ -3720,6 +3760,7 @@
   },
   {
     "id": "p041",
+    "checked_at": "2026-11-24",
     "name": "Công viên Gia Định",
     "name_en": "Gia Dinh Park",
     "category": "park_nature",
@@ -3805,6 +3846,7 @@
   },
   {
     "id": "p042",
+    "checked_at": "2026-11-24",
     "name": "Công viên Hoàng Văn Thụ",
     "name_en": "Hoang Van Thu Park",
     "category": "park_nature",
@@ -3889,6 +3931,7 @@
   },
   {
     "id": "p043",
+    "checked_at": "2026-11-24",
     "name": "Công viên Bến Bạch Đằng",
     "name_en": "Bach Dang Wharf Park",
     "category": "park_nature",
@@ -3976,6 +4019,7 @@
   },
   {
     "id": "p044",
+    "checked_at": "2026-11-24",
     "name": "Công viên Văn hóa Lê Thị Riêng",
     "name_en": "Le Thi Rieng Cultural Park",
     "category": "park_nature",
@@ -4060,6 +4104,7 @@
   },
   {
     "id": "p045",
+    "checked_at": "2026-11-24",
     "name": "Khu du lịch Bình Quới 1 (Làng du lịch Bình Quới)",
     "name_en": "Binh Quoi Tourist Village",
     "category": "park_nature",
@@ -4156,6 +4201,7 @@
   },
   {
     "id": "p046",
+    "checked_at": "2026-11-24",
     "name": "Khu du lịch Văn Thánh",
     "name_en": "Van Thanh Tourist Area",
     "category": "park_nature",
@@ -4245,6 +4291,7 @@
   },
   {
     "id": "p047",
+    "checked_at": "2026-11-24",
     "name": "Công viên Văn hóa Đầm Sen",
     "name_en": "Dam Sen Cultural Park",
     "category": "entertainment",
@@ -4324,6 +4371,7 @@
   },
   {
     "id": "p048",
+    "checked_at": "2026-11-24",
     "name": "Công viên nước Đầm Sen",
     "name_en": "Dam Sen Water Park",
     "category": "entertainment",
@@ -4411,6 +4459,7 @@
   },
   {
     "id": "p049",
+    "checked_at": "2026-11-24",
     "name": "Khu du lịch Văn hóa Suối Tiên",
     "name_en": "Suoi Tien Theme Park",
     "category": "entertainment",
@@ -4501,6 +4550,7 @@
   },
   {
     "id": "p050",
+    "checked_at": "2026-11-24",
     "name": "Công viên Grand Park (VinWonders Grand Park)",
     "name_en": "Grand Park (VinWonders Grand Park)",
     "category": "entertainment",
@@ -4585,6 +4635,7 @@
   },
   {
     "id": "p051",
+    "checked_at": "2026-11-24",
     "name": "Saigon Waterbus – Ga tàu thủy Bạch Đằng",
     "name_en": "Saigon Waterbus (Bach Dang Station)",
     "category": "entertainment",
@@ -4681,6 +4732,7 @@
   },
   {
     "id": "p052",
+    "checked_at": "2026-11-24",
     "name": "CGV Vincom Đồng Khởi",
     "name_en": "CGV Vincom Dong Khoi",
     "category": "entertainment",
@@ -4764,6 +4816,7 @@
   },
   {
     "id": "p053",
+    "checked_at": "2026-11-24",
     "name": "Galaxy Cinema Nguyễn Du",
     "name_en": "Galaxy Cinema Nguyen Du",
     "category": "entertainment",
@@ -4841,6 +4894,7 @@
   },
   {
     "id": "p054",
+    "checked_at": "2026-11-24",
     "name": "Inside Xcape Room",
     "name_en": "Inside Xcape Room (escape room)",
     "category": "entertainment",
@@ -4918,6 +4972,7 @@
   },
   {
     "id": "p055",
+    "checked_at": "2026-11-24",
     "name": "Khu du lịch sinh thái Vàm Sát",
     "name_en": "Vam Sat Eco-tourism Area (Can Gio Mangrove)",
     "category": "entertainment",
@@ -5003,6 +5058,7 @@
   },
   {
     "id": "p056",
+    "checked_at": "2026-11-24",
     "name": "Du thuyền Saigon Princess",
     "name_en": "Saigon Princess Dinner Cruise",
     "category": "entertainment",
@@ -5089,6 +5145,7 @@
   },
   {
     "id": "p057",
+    "checked_at": "2026-11-24",
     "name": "Nhà hát Múa rối nước Rồng Vàng",
     "name_en": "Golden Dragon Water Puppet Theatre",
     "category": "art_culture",
@@ -5174,6 +5231,7 @@
   },
   {
     "id": "p058",
+    "checked_at": "2026-11-24",
     "name": "À Ố Show (Nhà hát Thành phố)",
     "name_en": "A O Show – Saigon Opera House",
     "category": "art_culture",
@@ -5265,6 +5323,7 @@
   },
   {
     "id": "p059",
+    "checked_at": "2026-11-24",
     "name": "Haru Craft Ceramic Studio",
     "name_en": "Haru Craft Ceramic Studio",
     "category": "art_culture",
@@ -5350,6 +5409,7 @@
   },
   {
     "id": "p060",
+    "checked_at": "2026-11-24",
     "name": "Bopbi House",
     "name_en": "Bopbi House Pottery Workshop",
     "category": "art_culture",
@@ -5444,6 +5504,7 @@
   },
   {
     "id": "p061",
+    "checked_at": "2026-11-24",
     "name": "Hiên Concept",
     "name_en": "Hien Concept Pottery & Woodcraft Workshop",
     "category": "art_culture",
@@ -5537,6 +5598,7 @@
   },
   {
     "id": "p062",
+    "checked_at": "2026-11-24",
     "name": "Meow Pottery Workshop",
     "name_en": "Meow Pottery Workshop",
     "category": "art_culture",
@@ -5650,6 +5712,7 @@
   },
   {
     "id": "p063",
+    "checked_at": "2026-11-24",
     "name": "Galerie Quỳnh",
     "name_en": "Galerie Quynh",
     "category": "art_culture",
@@ -5729,6 +5792,7 @@
   },
   {
     "id": "p064",
+    "checked_at": "2026-11-24",
     "name": "Bảo tàng Nghệ thuật Quang San",
     "name_en": "Quang San Art Museum (QSAM)",
     "category": "art_culture",
@@ -5810,6 +5874,7 @@
   },
   {
     "id": "p065",
+    "checked_at": "2026-11-24",
     "name": "VietCharm Culture & Dining Show",
     "name_en": "VietCharm Culture & Dining Show",
     "category": "art_culture",
@@ -5930,6 +5995,7 @@
   },
   {
     "id": "p066",
+    "checked_at": "2026-11-24",
     "name": "Real Escape Sài Gòn (cơ sở Sư Vạn Hạnh)",
     "name_en": "Real Escape Saigon",
     "category": "entertainment",
@@ -6013,6 +6079,7 @@
   },
   {
     "id": "p067",
+    "checked_at": "2026-11-24",
     "name": "Saigon Centre – Takashimaya",
     "name_en": "Saigon Centre (Takashimaya Department Store)",
     "category": "shopping_mall",
@@ -6103,6 +6170,7 @@
   },
   {
     "id": "p068",
+    "checked_at": "2026-11-24",
     "name": "Vincom Center Đồng Khởi",
     "name_en": "Vincom Center Dong Khoi",
     "category": "shopping_mall",
@@ -6202,6 +6270,7 @@
   },
   {
     "id": "p069",
+    "checked_at": "2026-11-24",
     "name": "Vincom Center Landmark 81",
     "name_en": "Vincom Center Landmark 81",
     "category": "shopping_mall",
@@ -6304,6 +6373,7 @@
   },
   {
     "id": "p070",
+    "checked_at": "2026-11-24",
     "name": "Crescent Mall",
     "name_en": "Crescent Mall",
     "category": "shopping_mall",
@@ -6403,6 +6473,7 @@
   },
   {
     "id": "p071",
+    "checked_at": "2026-11-24",
     "name": "SC VivoCity",
     "name_en": "SC VivoCity",
     "category": "shopping_mall",
@@ -6489,6 +6560,7 @@
   },
   {
     "id": "p072",
+    "checked_at": "2026-11-24",
     "name": "AEON Mall Tân Phú Celadon",
     "name_en": "AEON Mall Tan Phu Celadon",
     "category": "shopping_mall",
@@ -6589,6 +6661,7 @@
   },
   {
     "id": "p073",
+    "checked_at": "2026-11-24",
     "name": "AEON Mall Bình Tân",
     "name_en": "AEON Mall Binh Tan",
     "category": "shopping_mall",
@@ -6682,6 +6755,7 @@
   },
   {
     "id": "p074",
+    "checked_at": "2026-11-24",
     "name": "Vạn Hạnh Mall",
     "name_en": "Van Hanh Mall",
     "category": "shopping_mall",
@@ -6768,6 +6842,7 @@
   },
   {
     "id": "p075",
+    "checked_at": "2026-11-24",
     "name": "Vincom Mega Mall Thảo Điền",
     "name_en": "Vincom Mega Mall Thao Dien",
     "category": "shopping_mall",
@@ -6867,6 +6942,7 @@
   },
   {
     "id": "p076",
+    "checked_at": "2026-11-24",
     "name": "Gigamall Thủ Đức",
     "name_en": "Gigamall",
     "category": "shopping_mall",
@@ -6961,6 +7037,7 @@
   },
   {
     "id": "p077",
+    "checked_at": "2026-11-24",
     "name": "Saigon Square",
     "name_en": "Saigon Square",
     "category": "market",
@@ -7051,6 +7128,7 @@
   },
   {
     "id": "p078",
+    "checked_at": "2026-11-24",
     "name": "Parc Mall",
     "name_en": "Parc Mall",
     "category": "shopping_mall",
@@ -7145,6 +7223,7 @@
   },
   {
     "id": "p079",
+    "checked_at": "2026-11-24",
     "name": "Chợ Bến Thành",
     "name_en": "Ben Thanh Market",
     "category": "market",
@@ -7244,6 +7323,7 @@
   },
   {
     "id": "p080",
+    "checked_at": "2026-11-24",
     "name": "Chợ đêm Bến Thành",
     "name_en": "Ben Thanh Night Market",
     "category": "market",
@@ -7342,6 +7422,7 @@
   },
   {
     "id": "p081",
+    "checked_at": "2026-11-24",
     "name": "Chợ Bình Tây",
     "name_en": "Binh Tay Market",
     "category": "market",
@@ -7434,6 +7515,7 @@
   },
   {
     "id": "p082",
+    "checked_at": "2026-11-24",
     "name": "Chợ Tân Định",
     "name_en": "Tan Dinh Market",
     "category": "market",
@@ -7525,6 +7607,7 @@
   },
   {
     "id": "p083",
+    "checked_at": "2026-11-24",
     "name": "Chợ An Đông",
     "name_en": "An Dong Market",
     "category": "market",
@@ -7607,6 +7690,7 @@
   },
   {
     "id": "p084",
+    "checked_at": "2026-11-24",
     "name": "Chợ hoa Hồ Thị Kỷ",
     "name_en": "Ho Thi Ky Flower Market",
     "category": "market",
@@ -7707,6 +7791,7 @@
   },
   {
     "id": "p085",
+    "checked_at": "2026-11-24",
     "name": "Chợ Bà Chiểu",
     "name_en": "Ba Chieu Market",
     "category": "market",
@@ -7793,6 +7878,7 @@
   },
   {
     "id": "p086",
+    "checked_at": "2026-11-24",
     "name": "Chợ Xóm Chiếu",
     "name_en": "Xom Chieu Market",
     "category": "market",
@@ -7870,6 +7956,7 @@
   },
   {
     "id": "p087",
+    "checked_at": "2026-11-24",
     "name": "Chợ Dân Sinh",
     "name_en": "Dan Sinh Market",
     "category": "market",
@@ -7953,6 +8040,7 @@
   },
   {
     "id": "p088",
+    "checked_at": "2026-11-24",
     "name": "Chợ Hòa Bình",
     "name_en": "Hoa Binh Market",
     "category": "market",
@@ -8029,6 +8117,7 @@
   },
   {
     "id": "p089",
+    "checked_at": "2026-11-24",
     "name": "Chợ Bàn Cờ",
     "name_en": "Ban Co Market",
     "category": "market",
@@ -8119,6 +8208,7 @@
   },
   {
     "id": "p090",
+    "checked_at": "2026-11-24",
     "name": "Chợ Phạm Văn Hai",
     "name_en": "Pham Van Hai Market",
     "category": "market",
@@ -8214,6 +8304,7 @@
   },
   {
     "id": "p091",
+    "checked_at": "2026-11-24",
     "name": "Bánh mì Huỳnh Hoa",
     "name_en": "Huynh Hoa Banh Mi",
     "category": "street_food",
@@ -8299,6 +8390,7 @@
   },
   {
     "id": "p092",
+    "checked_at": "2026-11-24",
     "name": "Bánh mì Bảy Hổ",
     "name_en": null,
     "category": "street_food",
@@ -8407,6 +8499,7 @@
   },
   {
     "id": "p093",
+    "checked_at": "2026-11-24",
     "name": "Bánh xèo 46A Đinh Công Tráng",
     "name_en": "Banh Xeo 46A",
     "category": "street_food",
@@ -8521,6 +8614,7 @@
   },
   {
     "id": "p094",
+    "checked_at": "2026-11-24",
     "name": "Cơm tấm Ba Ghiền",
     "name_en": null,
     "category": "street_food",
@@ -8624,6 +8718,7 @@
   },
   {
     "id": "p095",
+    "checked_at": "2026-11-24",
     "name": "Phở Hòa Pasteur",
     "name_en": "Pho Hoa Pasteur",
     "category": "street_food",
@@ -8715,6 +8810,7 @@
   },
   {
     "id": "p096",
+    "checked_at": "2026-11-24",
     "name": "Phở Lệ",
     "name_en": null,
     "category": "street_food",
@@ -8815,6 +8911,7 @@
   },
   {
     "id": "p097",
+    "checked_at": "2026-11-24",
     "name": "Phở Miến Gà Kỳ Đồng",
     "name_en": null,
     "category": "street_food",
@@ -8901,6 +8998,7 @@
   },
   {
     "id": "p098",
+    "checked_at": "2026-11-24",
     "name": "Ốc Oanh",
     "name_en": null,
     "category": "street_food",
@@ -9010,6 +9108,7 @@
   },
   {
     "id": "p099",
+    "checked_at": "2026-11-24",
     "name": "Phố ẩm thực Vĩnh Khánh",
     "name_en": "Vinh Khanh Food Street",
     "category": "street_food",
@@ -9106,6 +9205,7 @@
   },
   {
     "id": "p100",
+    "checked_at": "2026-11-24",
     "name": "Ốc Đào",
     "name_en": null,
     "category": "street_food",
@@ -9206,6 +9306,7 @@
   },
   {
     "id": "p101",
+    "checked_at": "2026-11-24",
     "name": "Hủ tiếu Nam Vang Hồng Phát",
     "name_en": "Hong Phat Noodle",
     "category": "street_food",
@@ -9306,6 +9407,7 @@
   },
   {
     "id": "p102",
+    "checked_at": "2026-11-24",
     "name": "Bột chiên Đạt Thành",
     "name_en": null,
     "category": "street_food",
@@ -9385,6 +9487,7 @@
   },
   {
     "id": "p103",
+    "checked_at": "2026-11-24",
     "name": "Súp Ba Huy - Nguyễn Chí Thanh",
     "name_en": "Ba Huy Crab Soup (Nguyen Chi Thanh)",
     "category": "street_food",
@@ -9477,6 +9580,7 @@
   },
   {
     "id": "p104",
+    "checked_at": "2026-11-24",
     "name": "Phá lấu bò Cô Thảo",
     "name_en": null,
     "category": "street_food",
@@ -9585,6 +9689,7 @@
   },
   {
     "id": "p105",
+    "checked_at": "2026-11-24",
     "name": "Bánh canh cua 87 Trần Khắc Chân",
     "name_en": null,
     "category": "street_food",
@@ -9679,6 +9784,7 @@
   },
   {
     "id": "p106",
+    "checked_at": "2026-11-24",
     "name": "Bún thịt nướng Chị Tuyền",
     "name_en": null,
     "category": "street_food",
@@ -9780,6 +9886,7 @@
   },
   {
     "id": "p107",
+    "checked_at": "2026-11-24",
     "name": "Chè Hà Ký",
     "name_en": "Ha Ky Sweet Soup",
     "category": "street_food",
@@ -9889,6 +9996,7 @@
   },
   {
     "id": "p108",
+    "checked_at": "2026-11-24",
     "name": "Hẻm ẩm thực Hồ Thị Kỷ",
     "name_en": "Ho Thi Ky Food Alley",
     "category": "street_food",
@@ -9975,6 +10083,7 @@
   },
   {
     "id": "p109",
+    "checked_at": "2026-11-24",
     "name": "Bún riêu Gánh Bến Thành - Lê Thánh Tôn",
     "name_en": null,
     "category": "street_food",
@@ -10061,6 +10170,7 @@
   },
   {
     "id": "p110",
+    "checked_at": "2026-11-24",
     "name": "Cơm Gà Hải Nam - Trần Hưng Đạo",
     "name_en": "Hainanese Chicken Rice - Tran Hung Dao",
     "category": "street_food",
@@ -10147,6 +10257,7 @@
   },
   {
     "id": "p111",
+    "checked_at": "2026-11-24",
     "name": "Nhà hàng Ngon (Quán Ăn Ngon) - 160 Pasteur",
     "name_en": "Ngon Restaurant",
     "category": "restaurant",
@@ -10248,6 +10359,7 @@
   },
   {
     "id": "p112",
+    "checked_at": "2026-11-24",
     "name": "Cục Gạch Quán",
     "name_en": "Cuc Gach Quan",
     "category": "restaurant",
@@ -10342,6 +10454,7 @@
   },
   {
     "id": "p113",
+    "checked_at": "2026-11-24",
     "name": "Bếp Mẹ Ỉn - Lê Thánh Tôn",
     "name_en": "Bep Me In",
     "category": "restaurant",
@@ -10432,6 +10545,7 @@
   },
   {
     "id": "p114",
+    "checked_at": "2026-11-24",
     "name": "Secret Garden - 158 Pasteur",
     "name_en": "Secret Garden Restaurant",
     "category": "restaurant",
@@ -10552,6 +10666,7 @@
   },
   {
     "id": "p115",
+    "checked_at": "2026-11-24",
     "name": "Pizza 4P's Lê Thánh Tôn",
     "name_en": "Pizza 4P's Le Thanh Ton",
     "category": "restaurant",
@@ -10634,6 +10749,7 @@
   },
   {
     "id": "p116",
+    "checked_at": "2026-11-24",
     "name": "Nhà hàng Hoa Túc",
     "name_en": "Hoa Tuc Contemporary Vietnamese Cuisine",
     "category": "restaurant",
@@ -10740,6 +10856,7 @@
   },
   {
     "id": "p117",
+    "checked_at": "2026-11-24",
     "name": "Đèn Lồng - Home Cooked Vietnamese Restaurant",
     "name_en": "Den Long Restaurant",
     "category": "restaurant",
@@ -10833,6 +10950,7 @@
   },
   {
     "id": "p118",
+    "checked_at": "2026-11-24",
     "name": "Lẩu cá kèo Bà Huyện",
     "name_en": null,
     "category": "restaurant",
@@ -10952,6 +11070,7 @@
   },
   {
     "id": "p119",
+    "checked_at": "2026-11-24",
     "name": "Quán Bụi Original",
     "name_en": "Quan Bui Original",
     "category": "restaurant",
@@ -11058,6 +11177,7 @@
   },
   {
     "id": "p120",
+    "checked_at": "2026-11-24",
     "name": "Hum Lounge (Hum Vegetarian)",
     "name_en": "Hum Vegetarian Lounge",
     "category": "restaurant",
@@ -11156,6 +11276,7 @@
   },
   {
     "id": "p121",
+    "checked_at": "2026-11-24",
     "name": "Propaganda Vietnamese Bistro",
     "name_en": "Propaganda Saigon",
     "category": "restaurant",
@@ -11247,6 +11368,7 @@
   },
   {
     "id": "p122",
+    "checked_at": "2026-11-24",
     "name": "Quán Thúy 94 - Miến Cua",
     "name_en": "Thuy 94 Crab Glass Noodles",
     "category": "restaurant",
@@ -11340,6 +11462,7 @@
   },
   {
     "id": "p123",
+    "checked_at": "2026-11-24",
     "name": "Bò Tơ Quán Mộc - Nguyễn Thị Minh Khai",
     "name_en": "Bo To Quan Moc",
     "category": "restaurant",
@@ -11432,6 +11555,7 @@
   },
   {
     "id": "p124",
+    "checked_at": "2026-11-24",
     "name": "Chay Garden - Nguyễn Thị Minh Khai",
     "name_en": "Chay Garden Vegetarian Restaurant",
     "category": "restaurant",
@@ -11534,6 +11658,7 @@
   },
   {
     "id": "p125",
+    "checked_at": "2026-11-24",
     "name": "Gogi House Cao Thắng",
     "name_en": "GoGi House Cao Thang",
     "category": "restaurant",
@@ -11631,6 +11756,7 @@
   },
   {
     "id": "p126",
+    "checked_at": "2026-11-24",
     "name": "Cà phê Vợt Cheo Leo",
     "name_en": "Cheo Leo Cafe",
     "category": "cafe",
@@ -11737,6 +11863,7 @@
   },
   {
     "id": "p127",
+    "checked_at": "2026-11-24",
     "name": "Là Việt Coffee - Bà Huyện Thanh Quan",
     "name_en": "La Viet Coffee (Ba Huyen Thanh Quan)",
     "category": "cafe",
@@ -11835,6 +11962,7 @@
   },
   {
     "id": "p128",
+    "checked_at": "2026-11-24",
     "name": "Cộng Cà Phê - Hai Bà Trưng",
     "name_en": "Cong Caphe (Hai Ba Trung)",
     "category": "cafe",
@@ -11926,6 +12054,7 @@
   },
   {
     "id": "p129",
+    "checked_at": "2026-11-24",
     "name": "Okkio Caffe - Lê Lợi",
     "name_en": "Okkio Caffe (Le Loi)",
     "category": "cafe",
@@ -12016,6 +12145,7 @@
   },
   {
     "id": "p130",
+    "checked_at": "2026-11-24",
     "name": "Cà phê Sài Gòn Ơi",
     "name_en": "Saigon Oi Cafe",
     "category": "cafe",
@@ -12115,6 +12245,7 @@
   },
   {
     "id": "p131",
+    "checked_at": "2026-11-24",
     "name": "L'Usine Saigon Centre",
     "name_en": "L'Usine (Saigon Centre)",
     "category": "cafe",
@@ -12205,6 +12336,7 @@
   },
   {
     "id": "p132",
+    "checked_at": "2026-11-24",
     "name": "Katinat Saigon Kafe - Đồng Khởi",
     "name_en": "Katinat Saigon Kafe (Dong Khoi)",
     "category": "cafe",
@@ -12313,6 +12445,7 @@
   },
   {
     "id": "p133",
+    "checked_at": "2026-11-24",
     "name": "RuNam Bistro - Đồng Khởi",
     "name_en": "RuNam Bistro (Dong Khoi)",
     "category": "cafe",
@@ -12427,6 +12560,7 @@
   },
   {
     "id": "p134",
+    "checked_at": "2026-11-24",
     "name": "Maison Marou Calmette",
     "name_en": "Maison Marou Saigon (Calmette)",
     "category": "cafe",
@@ -12513,6 +12647,7 @@
   },
   {
     "id": "p135",
+    "checked_at": "2026-11-24",
     "name": "Kem Bạch Đằng",
     "name_en": "Bach Dang Ice Cream",
     "category": "cafe",
@@ -12605,6 +12740,7 @@
   },
   {
     "id": "p136",
+    "checked_at": "2026-11-24",
     "name": "Every Half Coffee Roasters - Hồ Con Rùa",
     "name_en": "Every Half Coffee Roasters (Turtle Lake)",
     "category": "cafe",
@@ -12702,6 +12838,7 @@
   },
   {
     "id": "p137",
+    "checked_at": "2026-11-24",
     "name": "Cà phê bệt Công viên 30/4",
     "name_en": "Sidewalk 'Ca Phe Bet' at 30/4 Park",
     "category": "cafe",
@@ -12794,6 +12931,7 @@
   },
   {
     "id": "p138",
+    "checked_at": "2026-11-24",
     "name": "The Running Bean",
     "name_en": "The Running Bean",
     "category": "cafe",
@@ -12885,6 +13023,7 @@
   },
   {
     "id": "p139",
+    "checked_at": "2026-11-24",
     "name": "Little HaNoi Egg Coffee",
     "name_en": "Little HaNoi Egg Coffee",
     "category": "cafe",
@@ -12978,6 +13117,7 @@
   },
   {
     "id": "p140",
+    "checked_at": "2026-11-24",
     "name": "Phúc Long Coffee & Tea - 26 Huỳnh Thúc Kháng",
     "name_en": "Phuc Long Coffee & Tea (26 Huynh Thuc Khang)",
     "category": "cafe",
@@ -13090,6 +13230,7 @@
   },
   {
     "id": "p141",
+    "checked_at": "2026-11-24",
     "name": "Cà phê vợt Ba Lù",
     "name_en": "Ba Lu Sock-Filter Coffee",
     "category": "cafe",
@@ -13192,6 +13333,7 @@
   },
   {
     "id": "p142",
+    "checked_at": "2026-11-24",
     "name": "Cà Phê Muối Chú Long - Nguyễn Đình Chiểu",
     "name_en": "Chu Long Salt Coffee (Nguyen Dinh Chieu)",
     "category": "cafe",
@@ -13283,6 +13425,7 @@
   },
   {
     "id": "p143",
+    "checked_at": "2026-11-24",
     "name": "Phê La - Phan Chu Trinh",
     "name_en": "Phe La Specialty Tea & Coffee (Phan Chu Trinh)",
     "category": "cafe",
@@ -13373,6 +13516,7 @@
   },
   {
     "id": "p144",
+    "checked_at": "2026-11-24",
     "name": "Phố đi bộ Bùi Viện",
     "name_en": "Bui Vien Walking Street",
     "category": "nightlife",
@@ -13463,6 +13607,7 @@
   },
   {
     "id": "p145",
+    "checked_at": "2026-11-24",
     "name": "Chill Skybar",
     "name_en": "Chill Skybar & Dining",
     "category": "nightlife",
@@ -13577,6 +13722,7 @@
   },
   {
     "id": "p146",
+    "checked_at": "2026-11-24",
     "name": "Saigon Saigon Rooftop Bar",
     "name_en": "Saigon Saigon Rooftop Bar",
     "category": "nightlife",
@@ -13685,6 +13831,7 @@
   },
   {
     "id": "p147",
+    "checked_at": "2026-11-24",
     "name": "Rooftop Bar - Pullman Saigon Centre",
     "name_en": "Rooftop Bar at Pullman Saigon Centre",
     "category": "nightlife",
@@ -13774,6 +13921,7 @@
   },
   {
     "id": "p148",
+    "checked_at": "2026-11-24",
     "name": "Heart of Darkness Saigon Taproom",
     "name_en": "Heart of Darkness Brewery Taproom",
     "category": "nightlife",
@@ -13870,6 +14018,7 @@
   },
   {
     "id": "p149",
+    "checked_at": "2026-11-24",
     "name": "Pasteur Street Brewing Company - Original Taproom",
     "name_en": "Pasteur Street Brewing Company (Original Taproom & Restaurant)",
     "category": "nightlife",
@@ -13960,6 +14109,7 @@
   },
   {
     "id": "p150",
+    "checked_at": "2026-11-24",
     "name": "Yoko Cafe",
     "name_en": "Yoko Cafe (live music bar)",
     "category": "nightlife",
