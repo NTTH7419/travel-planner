@@ -288,7 +288,7 @@ forecast window and file outputs. [Save v2](contract/save-plan-v2.md) specifies
 new planning Save; legacy v1 is unchanged. Persist run/saved effective asOf,
 alias map, participant set and weather evidence for reproduction. The new
 accounts/planning/alias tables above remain future migrations. Catalog
-migration 001 must remain unchanged; original-ID keys and versioned
-references require a forward migration. The published catalog, checker, dev set
+migration 001 is unchanged; forward 002 implements original-ID keys and
+versioned references. The published catalog, checker, dev set
 and legacy Save fixtures/tests remain untouched; catalog tests follow the
 published manifest and revised identity contract.

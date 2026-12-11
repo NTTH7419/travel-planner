@@ -10,18 +10,26 @@
     "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\" --no-error-on-unmatched-pattern",
     "format:check": "prettier --check src tests eslint.config.mjs package.json tsconfig.json README.md .github/workflows/ci.yml",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate": "tsx src/database/cli.ts migrate",
+    "catalog:check": "tsx src/database/cli.ts check",
+    "catalog:import": "tsx src/database/cli.ts import",
+    "catalog:activate": "tsx src/database/cli.ts activate"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
     "eslint": "^10.15.0",
     "prettier": "^3.10.1",
+    "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",
     "vitest": "^5.1.1"
   },
   "dependencies": {
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1"
   }
 }

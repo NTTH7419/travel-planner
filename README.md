@@ -2,8 +2,9 @@
 
 AI Travel Planner currently contains the PA#2 harness, Save Plan endpoint,
 contract tests, and the published place dataset. The PA#3 architecture below
-is selected for implementation; the frontend, database adapters and cloud
-deployment are not implemented yet.
+is selected for implementation. Catalog SQL migrations and a transactional
+import command are available; production HTTP database adapters, frontend
+and cloud deployment are not implemented yet.
 
 ## Group member
 
@@ -28,8 +29,8 @@ deployment are not implemented yet.
   Place/menu IDs are the original strings (p001, p001-m1) throughout API,
   domain, tools and database, scoped by dataset version. No numeric catalog
   surrogate or sourceId alias is part of the target. Other entity IDs remain
-  numeric. The catalog store/importer must adopt these IDs before production
-  HTTP integration.
+  numeric. The catalog store/importer now use these IDs; production HTTP
+  integration remains pending.
 - **Tests and CLI:** `createApp()` keeps isolated in-memory seeds by default.
   The future CLI uses the same agent and validation services with data read
   from the folder supplied by the caller, without requiring Supabase.
@@ -96,6 +97,31 @@ the published places; resolve this data mismatch before a scored run. The
 checker and dev-set files remain unchanged.
 The dataset contains no photo URLs; photos require separately sourced assets
 with attribution. Published files must remain byte for byte unchanged.
+
+## Catalog migrations and import
+
+`npm run catalog:check` verifies the trusted SHA-256 manifest and validates
+the complete catalog without a database. For PostgreSQL, supply credentials
+through the invoking process and run:
+
+```sh
+npm run db:migrate
+npm run catalog:import
+npm run catalog:activate -- --id <returned-dataset-version-id>
+```
+
+Migration `002_original_catalog_ids.sql` upgrades the earlier numeric
+catalog in place, preserving original IDs, releases and versioned references.
+The store/importer now use string place/menu IDs with no numeric alias map.
+Reimport reuses the same release without inserting rows. Activation is
+explicit; `catalog:import -- --activate` combines import and activation in
+one transaction. Commands never load `.env`. See [the operations guide](docs/catalog-import.md)
+for TLS, private schema/roles, trusted manifests and verification limits.
+
+`npm test` also runs the full catalog import against disposable embedded
+PostgreSQL, offline. Native PostgreSQL connection/role/concurrency checks
+remain required before deployment. `createApp()` still uses its original
+isolated PA#2 stores; the Places HTTP API is the next implementation step.
 
 ## Development
 

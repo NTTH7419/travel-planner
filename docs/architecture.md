@@ -150,9 +150,10 @@ Keep the published scorer and catalog files byte for byte unchanged.
 The target import verifies hashes, validates references and stores exact
 published place/menu string IDs, then commits the catalog atomically.
 Identity and every catalog relationship are scoped by dataset version.
-The catalog store/importer require an original-ID update and a forward
-migration for existing numeric catalogs. Production HTTP catalog composition
-remains subsequent work; default Save v1 seeds remain unchanged.
+The catalog store/importer and forward migration 002 implement original
+string identity, including upgrade from populated 001 catalogs. Production
+HTTP catalog composition remains subsequent work; default Save v1 seeds are
+unchanged.
 Imports never run during request handling or server startup.
 Only complete places can be published: a non-null admission price, all seven
 weekday records and a nonempty priced menu are required. Zero prices and
