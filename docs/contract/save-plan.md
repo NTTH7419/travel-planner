@@ -2,6 +2,20 @@
 
 CSC13114 · AI Travel Planner · PA#2 · frozen 24 Nov 2026
 
+**Scope clarification, 10 December 2026:** this is the frozen legacy v1
+contract and its PA#2 fixtures. New PA#3/eval plans use
+[Save v2](save-plan-v2.md) and the [shared eval rules](eval.md), including
+original string catalog IDs, per-recipient quantities, optional/lowest caps and
+departure travel. Their new shapes/rules must not be silently applied to
+v1. This note does not change any v1 response, check order or test; the
+version policy in section 5 is the reason for a separate v2 endpoint. Numeric
+place/menu IDs below are synthetic legacy v1 fixtures only; they are not
+PA#3 catalog IDs and must never be exposed as aliases for published IDs.
+User/group/trip/plan IDs remain numeric in both versions. Run-local member
+aliases for tools/eval are specified separately in
+[eval.md](eval.md#application-ids-and-member-aliases); they do not rename
+legacy users, alter this endpoint or change its fixtures.
+
 This file is the specification for `POST /v1/plans/{planId}/save`, the step
 that turns a member's draft schedule into the schedule the whole group sees.
 The contract tests in `tests/` check an implementation against it. If the code

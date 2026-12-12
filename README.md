@@ -1,13 +1,131 @@
 # AI Travel Planner
 
-The PA#2 harness, Save Plan endpoint, and contract tests for the AI Travel
-Planner project.
+AI Travel Planner currently contains the PA#2 harness, Save Plan endpoint,
+contract tests, and the published place dataset. The PA#3 architecture below
+is selected for implementation. Catalog SQL migrations and a transactional
+import command are available; production HTTP database adapters, frontend
+and cloud deployment are not implemented yet.
 
 ## Group member
 
 - 23127303 - Hồ Tấn Quốc
 - 23127499 - Lê Huy Toàn
 - 23127510 - Phùng Ngọc Tuấn
+
+## PA#3 architecture
+
+- **Frontend:** React + TypeScript + Vite + React Router **Framework Mode**,
+  initially using SPA rendering. Route modules call the Fastify API through
+  client loaders and client actions.
+- **Backend:** Fastify 5 on Node.js 24; the existing `/v1` contract and domain
+  layout remain the starting point.
+- **Persistence and sign-in:** Supabase PostgreSQL and Supabase Auth. The
+  browser sends the Auth access token as `Authorization: Bearer <token>`;
+  Fastify verifies it and enforces all application permissions.
+- **Hosting:** Vercel for the frontend and API, under one public origin.
+  Production deployment will run from CI only after all four checks pass.
+  Backend credentials and the model key belong in the host's secret store.
+- **Catalog:** import the published JSON files into PostgreSQL. Database/API
+  Place/menu IDs are the original strings (p001, p001-m1) throughout API,
+  domain, tools and database, scoped by dataset version. No numeric catalog
+  surrogate or sourceId alias is part of the target. Other entity IDs remain
+  numeric. The catalog store/importer now use these IDs; production HTTP
+  integration remains pending.
+- **Tests and CLI:** `createApp()` keeps isolated in-memory seeds by default.
+  The future CLI uses the same agent and validation services with data read
+  from the folder supplied by the caller, without requiring Supabase.
+
+See [the architecture decisions](docs/architecture.md) for routing, auth,
+agent execution, CI and remaining work, and [the database design](docs/database-design.md)
+for tables, relationships, import rules and Save transactions.
+
+The [places API contract](docs/contract/places.md) defines authenticated
+search, separate filter metadata and details, with admission/menu price
+ranges and opening-time overlap. It is specified before implementation;
+the existing [Save Plan contract](docs/contract/save-plan.md) is unchanged.
+
+The [groups API contract](docs/contract/groups.md) defines group membership,
+owner-managed budgets, seven-day reusable invitations and self-only caps.
+Caps are optional and clearable; the lowest defined cap binds every member,
+and a group without caps uses only its total. Group-mode trips use the
+group's current total, with no separate trip group budget. These endpoints
+are specified before implementation.
+
+The [trips API contract](docs/contract/trips.md) defines private personal
+trips without a group and shared group requests. Each activity day has a
+departure place/time; travel to its first actual visit is validated. The
+departure need not be open or visited. Creating a trip does not run AI.
+Request revisions, private drafts,
+both confirmations and explicit Save remain separate parts of the flow.
+Only the group owner creates group trips; ordinary eligible members
+may still start their own AI run for an existing shared request. Personal
+trip creation remains available to its individual owner.
+The [shared eval contract](docs/contract/eval.md) specifies original catalog IDs,
+recipient quantities, seven tools, limits and JSONL outputs. New personal
+and group plans use [Save v2](docs/contract/save-plan-v2.md); frozen Save v1
+and its PA#2 fixtures remain unchanged. These are specifications, not a
+working agent/CLI or implemented Save v2 endpoint.
+
+User/group/trip/plan IDs stay numeric in HTTP and storage. Tools/eval use
+request-local member aliases such as m1/m2, or me for an individual. A
+server-owned immutable map translates aliases to authorized numeric users;
+m1 does not mean user 1. HTTP item recipients/member costs use numeric user
+IDs, while eval for/perPersonCost use the original aliases. CLI requests
+preserve their aliases without requiring real accounts, and eval requestId
+is a string correlation key rather than a numeric trip/plan ID. See the
+[identity mapping rules](docs/contract/eval.md#application-ids-and-member-aliases).
+
+## Published data
+
+The imported source files are in [data/](data/README.md): 150 places, 602 menu
+items and a 150-by-150 motorbike matrix. They are exact copies of the product
+owners' files at commit `08efff7` of
+[DuyITLOR/ai-travel-planner](https://github.com/DuyITLOR/ai-travel-planner/tree/08efff7/data).
+The publisher records **24 November 2026** as the check date and gives no
+separate release version. Never edit, format or re-save these files.
+
+| File                           | SHA-256                                                            |
+| ------------------------------ | ------------------------------------------------------------------ |
+| `data/README.md`               | `32e7993e36034436fa8dce8562a881b24ea2daab5bed53cfddb6592d7550b276` |
+| `data/places.json`             | `c74c2d8543827468af44302c95888900240e30e171746a4960c4184cdcd0434b` |
+| `data/menu_items.json`         | `a230b0e51f1d59d7be6ec67123cc74960dff837198d6bcb8d4050b6937eb2e95` |
+| `data/travel_time_matrix.json` | `98d14d6369938a35e51482ca44207a649cb75052dfa5ca80a9ed8d59e751f535` |
+
+The published scorer, 12 dev requests and frozen weather are in
+[data/travel-eval/](data/travel-eval/README.md). The CLI must read weather
+from its supplied data folder. Check the data with:
+
+```sh
+node data/travel-eval/eval.mjs --data data --check-data
+```
+
+The `images` entries in `places.json` give file names, authors, licences and
+source pages, but the publisher does not distribute the photo files.
+
+## Catalog migrations and import
+
+`npm run catalog:check` verifies the trusted SHA-256 manifest and validates
+the complete catalog without a database. For PostgreSQL, supply credentials
+through the invoking process and run:
+
+```sh
+npm run db:migrate
+npm run catalog:import
+npm run catalog:activate -- --id <returned-dataset-version-id>
+```
+
+Migration `002_original_catalog_ids.sql` upgrades the earlier numeric
+catalog in place, preserving original IDs, releases and versioned references.
+The store/importer now use string place/menu IDs with no numeric alias map.
+Reimport reuses the same release without inserting rows. Activation is
+explicit; `catalog:import -- --activate` combines import and activation in
+one transaction. Commands never load `.env`. See [the operations guide](docs/catalog-import.md)
+for TLS, private schema/roles, trusted manifests and verification limits.
+
+`npm test` also runs the full catalog import against disposable embedded
+PostgreSQL, offline. Native PostgreSQL connection/role/concurrency checks
+remain required before deployment. `createApp()` still uses its original
+isolated PA#2 stores; the Places HTTP API is the next implementation step.
 
 ## Development
 
