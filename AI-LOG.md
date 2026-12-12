@@ -184,3 +184,14 @@
 - **Rejected:** None in this step. The correction withdraws the annotation approved on 2026-12-11.
 - **Test scope:** the test that told the annotated and original hashes apart had no subject left. It now checks that a re-saved `places.json` with equal content is rejected. No validator rule or timeout changed.
 - **Verification:** the Git blob IDs of the four files and the weather file equal the published ones. `eval.mjs --check-data` printed `PASS` with no warnings. `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (101 tests in 7 files). No real model or live database was used.
+
+## 2026-12-12 — PA#3 kickoff: shared types, plan schema and contract outlines
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** kickoff steps K5 to K9 of the PA#3 task split, without dividing them between the two roles.
+- **Kept:** None recorded yet; the design below still needs the team's review on PR #12.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation context:** `TripContext` names people only by run-local alias, and the numeric user IDs sit in a separate server-only type. `PlanningStore` is an interface without an implementation. The review of `docs/contract/eval.md` against `eval.mjs` found no contradiction, but four cases the contract left open, now written down. The new profile and planning contracts are outlines. They make interests free text, where the database design had fixed codes, because the eval requests use plain strings.
+- **Caught by a test:** the first version of the schema reported a second, false error on `end` when `start` was malformed, such as `9am`. The code was fixed and the test kept.
+- **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (147 tests in 9 files). One test runs the published `eval.mjs` on 35 schedules and requires the same verdict as our schema. No real model, network or live database was used.
