@@ -8,8 +8,6 @@
 - **Changed:** the first `eslint src tests` command failed because `tests/` had no TypeScript files yet. I changed it to lint `src/**/*.ts` and `tests/**/*.ts` with `--no-error-on-unmatched-pattern`; `npm run lint` then passed. Each check also returned a nonzero exit code when I introduced a temporary error.
 - **Rejected:** a green working tree as proof that a fresh clone would pass. A fresh Windows clone failed `npm run format:check` after Git converted files to CRLF. I added `.gitattributes` in commit `2f42cf9` and repeated the fresh-clone test; `npm ci` and all four checks passed.
 
-> The model provider, model, spending cap, and cost per plan are pending the team's provider choice; no model call is part of this harness.
-
 ## 2026-11-21 — PA#2 branch protection and PR evidence
 
 - **Tool:** OpenAI Codex.
@@ -17,8 +15,6 @@
 - **Kept:** `main` requires a PR, one approval and all four CI jobs, applies to admins, and disallows force pushes; [the settings screenshot](docs/evidence/branch-protection.jpeg) records the configuration.
 - **Changed:** the GitHub connector returned 403 when creating PR #1. I used the repository owner's existing Git credential with the GitHub API, then verified the [red Lint run](https://github.com/NTTH7419/travel-planner/actions/runs/44913877745) and the [green run after the source fix](https://github.com/NTTH7419/travel-planner/actions/runs/44913976220). No tests were edited to make the PR pass.
 - **Rejected:** the first [PR #1](https://github.com/NTTH7419/travel-planner/pull/1) description still said the fix would happen later after it had already landed. I updated the description with the actual failing commit, fixing commit, and CI links.
-
-> The product's model provider, model, spending cap, and cost per plan are not selected yet. This harness made no model calls; add those details when the team chooses the provider.
 
 ## 2026-11-23 — PA#2 contract and endpoint
 
@@ -32,8 +28,6 @@
   - the first implementation was one long handler, and the model function `applySave` read prices from the place store. I asked for a domain-driven layout (routes → controller → service → store) and questioned why the model depended on a store; the price lookup moved to the service and the model is now pure. A throwaway 16-case smoke test gave identical output after every restructure.
 - **Rejected:** the assistant kept `src/index.ts` as a re-export "entry point" and wrote the handlers as factory functions. Nothing imports this app as a package, so I removed `index.ts`; the handlers became a `PlanController` class so it takes its dependencies the same way as `PlanService`.
 
-> The endpoint makes no model call. The model provider, model, spending cap and cost per plan are still pending the team's provider choice.
-
 ## 2026-11-24 — PA#2 contract tests
 
 - **Tool:** Claude Code (Claude Opus 5.5).
@@ -45,8 +39,6 @@
 - **Rejected:**
   - a green run as proof that the tests bite. I deleted the visibility check (`canSee`, step 4) in `plan.service.ts` by hand: 6 tests went red with `expected 403 to be 404`, the leak the contract forbids. Six other one-line breaks (ownership check, key-reused check, `Idempotent-Replayed` header, validator, problem media type, `WWW-Authenticate`) each turned at least two tests red. The code was restored before committing; no file in `src/` is part of this change.
   - deleting the `canSee` line as the deliberate break for PA2.md. It also leaves `canSee` and `inTripGroup` unused, so `npm run lint` fails with two errors and the red CI would not show that the contract tests caught it. The break PR must change only `src/` and keep lint green.
-
-> The tests make no model calls. The model provider, model, spending cap and cost per plan are still pending the team's provider choice.
 
 ## 2026-11-25 — PA#2 deliberate break, rules file, permissions and secrets
 
@@ -62,14 +54,154 @@
   - the assistant added a README line on how to run the server with `npx tsx src/server.ts`. `tsx` is not installed and the server does not read `.env`, so the line was removed before committing.
 - **Rejected:** Codex rules (`.codex/rules/`, `.codex/config.toml`) that the assistant wrote and checked only with a simulation, because Codex is not installed on this machine. Role A uses Codex and can test them with `codex execpolicy check`, so I left them to Role A. `docs/permissions.md` says Codex users approve every "ask first" step themselves.
 
-> No model call was made. The model spending cap is still not set because the team has not chosen a provider; the README says so.
-
 ## 2026-11-26 — PA#2 strict test gate and Codex command rules
 
 - **Tool:** ChatGPT (Dot) for the patch and local verification; Codex for `execpolicy check` and PR handoff.
 - **Asked for:** remove `--passWithNoTests`, document the Codex setup in `README.md`, and add executable rules under `.codex/rules/`.
-- **Kept:** the existing CI workflow, contract, test files, and lockfile. Lint, format, and type checks passed locally, and `npm test` passed all 74 existing tests.
-- **Changed:** replaced `vitest run --passWithNoTests` with `vitest run`. The GitHub connector returned 403 on write, so the assistant exported the verified commit `dc61e84` as a Git bundle. The same commit was pushed from a session with GitHub access and merged in [PR #8](https://github.com/NTTH7419/travel-planner/pull/8).
+- **Kept:** the assistant's Codex setup documentation and executable rules under `.codex/rules/`. `codex execpolicy check` confirmed that dependency changes, commits and ordinary branch pushes ask for approval, while direct pushes to `main` and force pushes are forbidden.
+- **Changed:** the user requested a strict empty-suite gate, so `vitest run --passWithNoTests` became `vitest run`. A run with no matching tests exited 1; the change was merged in [PR #8](https://github.com/NTTH7419/travel-planner/pull/8).
 - **Rejected:** treating a green run on the populated suite as proof that the empty-suite gate works. A separate run with no matching tests returned exit code 1. We also checked the rules with `codex execpolicy check`: dependency changes, commits, and ordinary branch pushes prompted for approval; the tested direct-to-`main` and force-push commands were forbidden. The README and permissions doc distinguish these command rules from sandbox restrictions and GitHub branch protection.
 
-> No model call was made by the app for this work. The provider and spending cap are still unset.
+## 2026-12-07 — PA#3 rules and data review before API contracts
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** review Role A's PA#3 tasks and the imported dataset, update the project rules, and require reading the data before writing API contracts.
+- **Kept:** the PA#3 guardrails in `AGENTS.md`: immutable published data and scorer, money only through `compute_cost`, tool identity from the session, profile text treated as data, backend-only keys, no names or emails in model prompts, Save before sharing, all three agent limits, and consistent run logs. `CLAUDE.md` already imports this rules file.
+- **Changed:** the user added a requirement beyond the proposed PA#3 guardrails: before writing or changing API contracts, read at least `data/README.md` and inspect the relevant data files for types, IDs, relationships, opening hours and pricing. That review found 150 places, 602 menu items without orphan references, two 150-by-150 travel matrices, one-item attraction menus and ticket prices already represented in menu items; these findings informed the contract instead of changing the published files.
+- **Rejected:** None; the user did not reject an assistant proposal in this rules task.
+
+## 2026-12-09 — PA#3 architecture and database decisions
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** discuss the PA#3 architecture, design a database for the published catalog, compare Vercel with Render, then document the selected React Router Framework Mode architecture, update AI-LOG and commit.
+- **Kept:** the user accepted React with TypeScript and Vite, the existing Fastify `/v1` backend, Supabase PostgreSQL and Auth, preserved source IDs for traceability/eval, shared web/CLI services, and isolated in-memory stores for offline tests. The accepted database outline separates the catalog, accounts/groups/trips, proposals/plans and agent run evidence, with immutable catalog releases and private database access through the backend.
+- **Changed:** the user requested importing the published catalog into the database instead of using JSON files as the production catalog, and using numeric database/API IDs instead of keeping source strings as the canonical application IDs. Original JSON files and their source IDs remain available for import and eval translation.
+- **Rejected:** the user chose React Router Framework Mode, initially a SPA (`ssr: false`), over the assistant's Data Mode recommendation. The user also challenged the proposed Render hosting in favor of free Vercel hosting; the revised architecture uses Vercel for the frontend and Fastify API.
+
+## 2026-12-09 — PA#3 places API contract
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** discuss and write the places API contract after agreeing on separate filter metadata, complete imported data, price ranges and opening-time overlap, then commit the reviewed documentation.
+- **Kept:** the user retained separate search, detail and filters endpoints, numeric IDs with source IDs, separate admission/menu price bounds, Bearer authentication, and the proposed pagination defaults and stable ID order. Filter metadata describes the whole selected catalog release, while details include the full menu, all opening periods and source links. The user confirmed that full-day Monday search must exclude a place closed throughout Monday.
+- **Changed:** the user required complete catalog data at input/import, including database NOT NULL constraints, instead of supporting missing required values in published records. The user requested price and time ranges rather than only a price level or a single opening instant, then clarified that time matching means any positive opening overlap, including ranges spanning a midday break, rather than continuous opening throughout the query. The documented checks include endpoint touching, previous-day spillover, Sunday/Monday wrap and a full-day query that still filters by the selected weekday.
+- **Rejected:** the user rejected the proposed browsing of incomplete places with candidate flags. After the assistant suggested combining filter metadata with search responses, the user explicitly kept the separate filters endpoint.
+
+## 2026-12-09 — PA#3 groups API contract and budget authority
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** propose and check groups behavior against the assignment, clarify unset caps and budget ownership, then write the agreed contract and log and commit the reviewed documentation.
+- **Kept:** the user accepted the proposed group endpoints, owner-only edits of the total and invitation management, self-only cap edits, reusable seven-day invitations and revocation. The user accepted waiting for every member to set a cap before group planning, applying the current group limits at each Save, and preserving saved costs until a subsequent successful Save. The user agreed that the group total covers a complete trip schedule and is not debited as a wallet balance.
+- **Changed:** the user made null cap a temporary onboarding state: a newly joined member must set their own limit before other group actions. Null remains valid at join/creation, but cannot be restored by a cap update. Group planning must wait for all members rather than infer an allowance for members with unset caps, while an unrelated personal trip is unaffected.
+- **Rejected:** the user questioned the assistant's extra independently editable trip group budget because it was not required by the assignment, and agreed to use the group's total as the single group-mode budget authority. The duplicate trip group-budget field was removed from the design; individual-mode budgeting remains required by the brief.
+
+## 2026-12-09 — PA#3 trips contract and fixed first visits
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** propose and explain the group/trip/AI flow, clarify personal scope and the starting place, then write the trip contract after the decisions were settled and commit the reviewed documentation.
+- **Kept:** the user accepted personal trips without a group, owner-only personal data including saved plans, and the proposed per-day request structure, pinned dataset and separate trip creation/AI/confirmation/Save flow. Trip edits advance a request revision so proposals and drafts can be tied to the request that produced them. Eligible group members may run their own AI planning on an owner-created group trip; group budget and cap-readiness rules apply only to group-mode requests.
+- **Changed:** the user clarified that the starting place is the first actual plan stop at the entered start time: each user arranges to be there. The request therefore fixes that visit, with no modeled approach journey, while full stop hours, cost and applicable weather checks still apply. The user also corrected the role wording to owner rather than admin.
+- **Rejected:** the user rejected allowing ordinary group members to create group trips. The original proposal was replaced with owner-only creation, with a 403 role check before cap-readiness gates.
+
+## 2026-12-09 — PA#3 offline catalog layer
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** implement the previously proposed offline catalog data layer and report the work in detail.
+- **Kept:** the user accepted the proposed types, validation and loader for the three published files, opening-hour helpers, numeric offline lookups with preserved source IDs, and isolation of the PA#2 Save fixtures. The loader checks required fields, prices, seven weekday entries, menu ownership and matrix references before freezing the catalog; the store resolves directed travel through `place_ids` and permits an explicit ID map for a future database adapter.
+- **Changed:** the user required `interests` to have no duplicate codes, as the Places contract specifies. The parser now rejects the second occurrence at its exact array index; a new test reproduces `places[0].interests[1]`.
+- **Rejected:** the user rejected the validator's implicit requirement that opening periods appear in chronological source order. It now sorts a temporary copy only to detect actual overlaps, preserving the published order in the parsed catalog. Tests cover an unordered valid day and a truly overlapping day; all 85 tests passed after the correction.
+
+## 2026-12-09 — PA#3 PostgreSQL catalog migration and importer
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** continue `pa3/foundation` from `b7cd47d`, start PostgreSQL migrations and catalog import according to the database design, preserve the published data and PA#2 fixtures, and review the remaining PA#3 work.
+- **Kept:** None; no new assistant proposal was accepted during this implementation turn. The existing database design remains the implementation authority.
+- **Changed:** None; the user made no changes to assistant proposals during this turn.
+- **Rejected:** None; the user rejected no proposal during this turn.
+- **Implementation context:** added an ordered, checksummed catalog migration in a private schema, a PostgreSQL driver/transaction runner, trusted source-byte verification, stable source-to-identity mappings, atomic import/publication and explicit activation. Deferred checks reject incomplete opening/menu children at transaction completion; publication verifies the complete directed matrix and source provenance. Published rows are immutable. The existing app composition, Save implementation, fixtures and contract files were not edited.
+- **Verification:** the four repository quality gates passed with 98 tests, including 13 new disposable embedded PostgreSQL tests. They compare all published place/menu/opening/matrix values, verify repeat imports, release switching, SQL checks, migration history, rollback and a separate read-only backend role. The role test caught PostgreSQL's default PUBLIC function execution permission; the migration now revokes it explicitly rather than relying on a schema-local default-privilege revocation. Source hashes match the existing README. No live Supabase migration or native PostgreSQL connection/TLS/role/concurrency test was run; those remain deployment checks.
+- **Remaining work review:** Places HTTP/store composition; real sign-in, profiles and persistent groups/trips; B/C planning contracts and implementation, including personal Save and request revisions; frontend, attribution, weather/eval adapters, CI deployment and bundle scanning, four demo accounts, per-account/model spending limits and submission evidence remain pending. The published eval guide/scorer/requests/weather are still absent, so their formats and spending policies must not be guessed.
+
+## 2026-12-10 — Contracts aligned with the published eval
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** revise the team's contracts to match the newly supplied 10 December eval after comparing its files, tool schemas and rules with the current code and specifications.
+- **Kept:** the user accepted the preceding recommendation to reconcile the contracts with the published eval. Numeric application IDs remain valid with preserved source IDs and explicit adapters at tool/JSONL boundaries.
+- **Changed:** None; no further user modification to the assistant's proposed contract edits occurred during this turn.
+- **Rejected:** None; no proposal was rejected during this turn.
+- **Specification context:** revised the unimplemented Groups/Trips drafts to allow optional/clearable caps, apply the lowest defined cap to everyone and treat startPlaceId as departure rather than a mandatory/open/pinned first visit. Same-date activity windows, full-visit opening containment, initial travel, per-recipient quantities, file weather/asOf and all shared validator rules now follow the published eval. Added the tools/CLI/eval contract and Save v2 specification; frozen Save v1 has only a scope/cross-reference note because its existing quantity-only/group-only behavior cannot be silently reinterpreted. Updated architecture, logical database design, README and task-plan precedence to remove conflicting implementation guidance. These are specifications before implementation; new participant/recipient storage is not an applied migration.
+- **Source inspection:** read data/README.md and inspected the actual places, menus, directed matrix, 12 requests, weather and checker. In particular d09 departs p099 at 13:00 although it opens at 14:00; d03/d08 have missing caps and d04/d11 have no caps. Workshop p060 uses a service menu item for admission. Published inputs and existing implementation/tests were not edited by this task; pre-existing importer/dependency work remains separate in the working tree.
+- **Verification:** npm run lint, npm run format:check, npm run typecheck and npm test passed (98 tests in 6 files). Additional Markdown formatting, local-link/LF checks, git diff --check and SHA-256 comparisons for the four catalog files and three protected eval/dev files passed. Existing tests establish regression safety, not implementation of the new specifications. The checker still expects per-place checked_at absent from the current catalog; obtaining an official correction/clarification and adding the unmodified weather to the runtime data folder remain prerequisites for a scored run. No real model or live database was called.
+
+## 2026-12-10 — Original catalog IDs replace numeric surrogates
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** revise the preceding contract changes to use the original published IDs instead of numeric catalog IDs, and check the result carefully.
+- **Kept:** None; no new assistant proposal was accepted during this turn.
+- **Changed:** the user changed the preceding numeric-place/menu-plus-adapter proposal to direct original string IDs throughout the PA#3 API, domain, tools and PostgreSQL. User/group/trip/plan/dataset-version IDs remain numeric because the published IDs identify catalog places and menu items.
+- **Rejected:** the prior proposal to retain numeric catalog surrogates and a separate sourceId mapping at the eval boundary.
+- **Specification context:** Places now returns id p001 and menu itemId p001-m1 with no sourceId alias; Trips startPlaceId and Save v2 placeId/itemId use the same strings. Defined exact case-sensitive lookup, ordinal string sorting, explicit datasetVersionId on historical detail lookups and composite version/text-ID keys/FKs for all catalog relationships. Updated eval, architecture, database design, README, AGENTS and task-plan precedence. Frozen Save v1 retains its isolated synthetic numeric fixtures. The operations guide now distinguishes the existing numeric importer from the revised target and records the forward migration/store/importer work still required; this task does not change implementation, migrations or tests.
+- **Verification:** all four required commands passed: npm run lint, npm run format:check, npm run typecheck and npm test (98 tests in 6 files). An additional document audit checked 11 current documents, 64 local links/anchors, 9 JSON examples and 8 catalog ID references against the actual published places/menus, with no issues. Checked all active new contract examples for numeric catalog IDs, reviewed versioned foreign keys and detail-release selection, ran Markdown formatting and git diff --check, and confirmed seven protected catalog/eval/dev SHA-256 hashes are unchanged. These checks establish specification consistency and existing-code regression safety, not implementation of original-ID runtime support.
+
+## 2026-12-10 — Numeric application IDs and request-local eval aliases
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** keep numeric user/group/trip/plan IDs, use member aliases such as m1/m2 for eval, and review the contracts for an explicit consistent mapping.
+- **Kept:** the user accepted numeric application resource IDs alongside request-local eval member aliases. Original string place/menu IDs remain unchanged.
+- **Changed:** None; the user made no further change to the proposed mapping clarification during this turn.
+- **Rejected:** None; no proposal was rejected during this turn.
+- **Specification context:** added one authoritative identity-boundary section to eval.md and cross-references in every related contract. Web runs capture a private immutable bijection after authorization (individual me to numeric owner; group m1/m2 from initial ascending user IDs, not the run-owner position). All phases/retries preserve it; participants changing requires fresh confirmation/run context while cap/total changes retain the map and revalidate budgets. HTTP recipients/member costs and optional member diagnostics use numeric user IDs; tools/eval interests, caps, profiles, recipients, costs and member diagnostics use exact aliases through that map. Request.id/requestId is a separate string correlation key, never a numeric DB resource ID. CLI aliases are preserved verbatim in request-local memory without production-account lookup or fake persisted users. Alias-to-account maps stay outside prompts, raw tool logs, group/trip responses and browser-visible Save snapshots. The database design now specifies private run-participant and saved-participant mapping records; this is not an applied migration. README, architecture and AGENTS were synchronized; no implementation, existing tests or published inputs were edited.
+- **Verification:** npm run lint, npm run format:check and npm run typecheck exited 0. npm test reported 98 passing tests in 6 files; its shell wrapper did not return, so the identical Vitest command was also run directly and exited 0 with all 98 tests passing. A document audit passed for 10 current documents, 75 local links/anchors, 10 JSON examples, the illustrative m1-to-41/m2-to-87 bijection and all 12 published requests' alias/interest keys. Additional Markdown formatting and git diff --check passed; seven protected catalog/eval/dev SHA-256 hashes remain unchanged. These checks verify documentation consistency and existing-code regression safety, not an implemented alias adapter or new mapping tests.
+
+## 2026-12-10 — Catalog/store/importer implement original string IDs
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** implement the revised original-ID contract in catalog/store/importer, preserve published data and Save PA#2 fixtures, and run all four quality checks.
+- **Kept:** None; this implements the already accepted original-ID contract rather than recording a new user decision.
+- **Changed:** None; the user made no further modification to assistant proposals during this implementation turn.
+- **Rejected:** None; no proposal was rejected during this turn.
+- **Implementation context:** CatalogStore now indexes/returns original string place/menu IDs directly, removes sourceId/numeric-ID maps, preserves directed matrix indexing by place_ids and orders original IDs by UTF-8 bytes to match SQL C collation. The loader/model already preserved original IDs and needed no identity conversion. Import writes original strings and explicit versioned parent/matrix references, with named insert columns independent of physical column order. Reimport returns release metadata without identity maps; CLI output follows that shape. Import/activation reject the unmigrated numeric schema even on an existing manifest. Forward migration 002 leaves 001 unchanged, converts populated catalog keys in place under locks, rebuilds versioned keys/FKs/completeness/immutability guards and removes duplicate source_id/numeric identities. The migration preserves metadata, activation, photos and table grants; no live database was migrated. Documentation now distinguishes implemented catalog support from pending HTTP/application integration.
+- **Test scope:** adapted catalog assertions/SQL to the previously revised string-ID contract while retaining full source-field, matrix, integrity, immutability, permissions and rollback checks; no validator/test was loosened to bypass a failure. Added exact/invalid ID, ordinal menu ordering and isolated-release store cases. A new migration test seeds two full 001 releases with reverse-order numeric keys, snapshots every catalog table, upgrades and compares all rows under original-ID references, including 45,000 directed cells, child version scope, source/photo metadata, history, activation and prior reader grants. It checks old-schema refusal and unchanged data before migration, idempotent reruns and reimport. A second-release price change in a temporary trusted copy verifies that identical original IDs do not mix prices; published files are never edited.
+- **Verification:** ran npm run lint, npm run format:check, npm run typecheck and npm test. Format/typecheck returned exit 0 through npm.cmd; npm test reported 100 passing tests in 7 files. Shell wrappers for some npm commands stayed open after output, so the identical ESLint and Vitest binaries were also run directly and returned exit 0 (all 100 tests). Catalog verification passed with 150 places, 602 menu items and 22,500 travel rows. Seven published catalog/eval/dev hashes match the original manifest/baseline; git diff confirms Save implementation/fixtures/tests and createApp are untouched. Additional formatting and git diff --check passed. No real model, network forecast or live Supabase/native PostgreSQL connection was used; native TLS/role/concurrency and deployment checks remain.
+
+## 2026-12-11 — Explicitly approved checked_at annotation and SHA update
+
+- **Tool:** OpenAI Codex.
+- **Asked for:** add the 24 November 2026 check date to every place, then explicitly use checked_at, edit data/places.json directly and update SHA-256.
+- **Kept:** the user accepted checked_at with ISO date 2026-11-24 after the assistant demonstrated that checkedOn is ignored by the shared-data adapter, while checked_at passes its date check.
+- **Changed:** the user chose direct editing of the existing places.json instead of a separate derived data folder and explicitly requested updating SHA.
+- **Rejected:** the proposed separate derived-copy destination was declined in favor of editing directly.
+- **Implementation context:** added only checked_at: 2026-11-24 to all 150 entries, preserving every original value and formatting apart from those 150 added lines. New places.json SHA-256 is 7c0662464079a04d4e061283369c872c7d2797c6f456e9202fdcb0e6eb5f0b3b; original hash b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730 remains in publishedManifest as provenance. Added catalogManifest as the explicitly approved annotated runtime default (manifest fingerprint f83d314c3f5a98098fcc874b065f3f57046b8cc4374efe353204294a5e1a94bb), without disabling hash verification. Current catalog tests select that manifest; an added negative check proves the original publisher manifest still rejects the annotated file. Documented the narrow user-approved data exception, annotation provenance and immutable new-release behavior. This is a local change, not an official publisher release or a lecturer waiver of byte-for-byte comparison.
+- **Verification:** all 150 dates and unchanged original values were checked against the tracked original; six other protected publisher/eval/dev hashes are unchanged. With byte-identical copies of the current catalog and unmodified dev weather in a temporary folder, eval --check-data exited 0: 150 candidates, 602 menu items, 150 travel nodes, 9 weather days, no warnings. The runtime data/weather.json is still absent; no agent plan run is claimed. Ran all four repository checks. The first concurrent run timed out four legacy Save tests at startup (5000 ms); the unchanged suite alone then exited 0 with 101 tests in 7 files passing. ESLint, Prettier and TypeScript checks also exited 0 via their exact underlying commands after npm wrappers stayed open. No test timeout, validator rule or legacy Save fixture was changed. Catalog verification passes with the new manifest; Save/app fixture files and eval.mjs remain unchanged. No real model or live database was called.
+
+## 2026-12-12 — Correction: published data restored, checked_at exception withdrawn
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** review PR #12 against the lecturer's eval notice, then carry out kickoff steps K1 to K4 of the PA#3 task split.
+- **Corrects:** the 2026-12-11 entry above. It treated `checked_at` as missing from the published data. The product owners' `places.json` already has the field; our local copy had lost it.
+- **How it was found:** the assistant compared `data/` with the product owners' repository. All four files differed: the JSON was re-indented, the README was rewritten, and `places.json` had lost `images`, `checked_at`, `verification` and `notes`. Places, menus, hours, prices and travel times were otherwise equal. The published files passed `eval.mjs --check-data` unchanged; our copy without the annotation failed with 150 errors.
+- **Kept:** the user accepted replacing the four files with exact copies from commit `08efff7`, adding `data/weather.json`, removing the exception, and keeping one manifest.
+- **Changed:** None.
+- **Rejected:** None in this step. The correction withdraws the annotation approved on 2026-12-11.
+- **Test scope:** the test that told the annotated and original hashes apart had no subject left. It now checks that a re-saved `places.json` with equal content is rejected. No validator rule or timeout changed.
+- **Verification:** the Git blob IDs of the four files and the weather file equal the published ones. `eval.mjs --check-data` printed `PASS` with no warnings. `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (101 tests in 7 files). No real model or live database was used.
+
+## 2026-12-12 — PA#3 kickoff: shared types, plan schema and contract outlines
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** kickoff steps K5 to K9 of the PA#3 task split, without dividing them between the two roles.
+- **Kept:** None recorded yet; the design below still needs the team's review on PR #12.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation context:** `TripContext` names people only by run-local alias, and the numeric user IDs sit in a separate server-only type. `PlanningStore` is an interface without an implementation. The review of `docs/contract/eval.md` against `eval.mjs` found no contradiction, but four cases the contract left open, now written down. The new profile and planning contracts are outlines. They make interests free text, where the database design had fixed codes, because the eval requests use plain strings.
+- **Caught by a test:** the first version of the schema reported a second, false error on `end` when `start` was malformed, such as `9am`. The code was fixed and the test kept.
+- **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (147 tests in 9 files). One test runs the published `eval.mjs` on 35 schedules and requires the same verdict as our schema. No real model, network or live database was used.
+
+## 2026-12-12 — PA#3 kickoff: stubs and a fake agent run
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** kickoff step K10 of the PA#3 task split.
+- **Kept:** None recorded yet; the signatures still need the team's review on PR #12.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation context:** `computeCost`, `validatePlan` and `createAgent` are placeholders that throw, so unfinished code cannot pass as a result. Weather is an interface: one forecast is loaded per run or Save, then read synchronously. The fake run ignores its arguments, so it cannot prove that a pin or a removal works.
+- **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (152 tests in 10 files). The published `eval.mjs` found no violation in the fake draft and agreed with its costs. No real model, network or live database was used.
