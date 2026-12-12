@@ -237,19 +237,34 @@ Validate JSON shape before domain checks. For a well-shaped schedule, report
 all applicable violations without changing it or sharing it. Suppress only
 dependent checks whose referenced data is unavailable, not independent errors.
 
-| HTTP/domain code      | Eval code                 | Rule                                                                                                               |
-| --------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `unknown-place`       | `PLACE_NOT_FOUND`         | Place absent from the pinned catalog.                                                                              |
-| `place-not-candidate` | `PLACE_NOT_CANDIDATE`     | No known opening hours or no menu. Ready DB imports enforce complete data; defensive file/tool checks still apply. |
-| `unknown-item`        | `ITEM_NOT_FOUND`          | Item absent or belongs to another place/release.                                                                   |
-| `no-item`             | `NO_ITEM`                 | Any participant has no selected item at a stop.                                                                    |
-| `outside-request`     | `OUTSIDE_REQUEST`         | Stop date/window outside the request, or before the applicable `asOf`.                                             |
-| `closed`              | `CLOSED`                  | Full stop does not fit an opening interval after spillover normalization.                                          |
-| `travel-time`         | `TRAVEL_TIME`             | Missing route, overlapping stops or insufficient gap, including departure to the first stop each day.              |
-| `rain`                | `RAIN`                    | Outdoor stop touches any forecast hour above 60%.                                                                  |
-| `over-member-cap`     | `OVER_AMOUNT`, `OVER_CAP` | Individual amount or group's minimum defined cap exceeded.                                                         |
-| `over-group-total`    | `OVER_TOTAL`              | Sum across group members exceeds total.                                                                            |
-| `empty-day`           | `EMPTY_DAY`               | A requested date has no stop.                                                                                      |
+Where one fault could trigger several rules, follow the checker:
+
+- A selected line counts as a choice even when its item is unknown: report
+  `unknown-item`, not also `no-item`. Report no `no-item` at a place that is
+  unknown or not a candidate.
+- Unknown places and items add no cost, but the known lines still count. If
+  they already exceed a limit, report the budget violation too. This is a
+  validator result only; `compute_cost` still refuses to return partial totals.
+- Skip the travel check into an unknown place and out of it. Also skip the
+  check from the departure when the first stop starts before the requested
+  window, because `outside-request` already covers it.
+- Unknown fields inside a stop or an item, such as a price written by the
+  model, are dropped. They are not shape errors, and their values are never
+  used. Unknown top-level tool arguments remain errors (section 6).
+
+| HTTP/domain code      | Eval code                 | Rule                                                                                                                          |
+| --------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `unknown-place`       | `PLACE_NOT_FOUND`         | Place absent from the pinned catalog.                                                                                         |
+| `place-not-candidate` | `PLACE_NOT_CANDIDATE`     | No known opening hours, ticket price or menu. Ready DB imports enforce complete data; defensive file/tool checks still apply. |
+| `unknown-item`        | `ITEM_NOT_FOUND`          | Item absent or belongs to another place/release.                                                                              |
+| `no-item`             | `NO_ITEM`                 | Any participant has no selected item at a stop.                                                                               |
+| `outside-request`     | `OUTSIDE_REQUEST`         | Stop date/window outside the request, or before the applicable `asOf`.                                                        |
+| `closed`              | `CLOSED`                  | Full stop does not fit an opening interval after spillover normalization.                                                     |
+| `travel-time`         | `TRAVEL_TIME`             | Missing route, overlapping stops or insufficient gap, including departure to the first stop each day.                         |
+| `rain`                | `RAIN`                    | Outdoor stop touches any forecast hour above 60%.                                                                             |
+| `over-member-cap`     | `OVER_AMOUNT`, `OVER_CAP` | Individual amount or group's minimum defined cap exceeded.                                                                    |
+| `over-group-total`    | `OVER_TOTAL`              | Sum across group members exceeds total.                                                                                       |
+| `empty-day`           | `EMPTY_DAY`               | A requested date has no stop.                                                                                                 |
 
 Shape errors correspond to `SCHEMA`, not schedule violations. In HTTP,
 unknown numeric HTTP recipients or unknown tool/eval aliases are schema
