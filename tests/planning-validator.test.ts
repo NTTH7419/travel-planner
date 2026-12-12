@@ -259,3 +259,86 @@ describe("validatePlan: every member chooses an item", () => {
     expectSameAsEval(CASES, { "no-item": "NO_ITEM" }, group);
   });
 });
+
+describe("validatePlan: inside the request", () => {
+  // Two requested days, 08:00 to 18:00. asOf is the first.
+  const trip: TripContext = {
+    ...context,
+    days: ["2026-12-14", "2026-12-15"].map((date) => ({
+      date,
+      startTime: "08:00",
+      endTime: "18:00",
+      startPlaceId: "p001",
+    })),
+  };
+  const plan = (...raw: unknown[]) => parse(raw, trip);
+  const visit = (changes: Record<string, string>, place = "p001") => ({
+    ...stop(place, [`${place}-m1`]),
+    ...changes,
+  });
+  const CODES = ["outside-request"];
+  const CASES: [name: string, plan: PlanStop[], expected: string[][]][] = [
+    ["a stop inside the hours", plan(visit({})), []],
+    [
+      "stops that touch the start and the end of the hours",
+      plan(
+        visit({ start: "08:00", end: "09:00" }),
+        visit({ date: "2026-12-15", start: "17:00", end: "18:00" }),
+      ),
+      [],
+    ],
+    [
+      "a stop that starts too early",
+      plan(visit({ start: "07:30", end: "09:00" })),
+      [["/stops/0", "outside-request"]],
+    ],
+    [
+      "a stop that ends too late",
+      plan(visit({ start: "17:30", end: "18:30" })),
+      [["/stops/0", "outside-request"]],
+    ],
+    [
+      "a date that was not requested",
+      plan(visit({ date: "2026-12-16" })),
+      [["/stops/0", "outside-request"]],
+    ],
+    [
+      "a date before asOf",
+      plan(visit({ date: "2026-12-13" })),
+      [["/stops/0", "outside-request"]],
+    ],
+    [
+      "an unknown place, which is still checked",
+      plan(visit({ start: "06:00", end: "07:00" }, "p999")),
+      [["/stops/0", "outside-request"]],
+    ],
+    [
+      "each stop on its own",
+      plan(visit({}), visit({ date: "2026-12-16" })),
+      [["/stops/1", "outside-request"]],
+    ],
+  ];
+
+  it.each(CASES)("reports %s", (_name, stops, expected) => {
+    expect(found(validate(stops, trip), CODES)).toEqual(expected);
+  });
+
+  it("uses each day's own hours", () => {
+    const late: TripContext = {
+      ...trip,
+      days: [trip.days[0]!, { ...trip.days[1]!, endTime: "22:00" }],
+    };
+    const evening = { start: "20:00", end: "21:00" };
+    const stops = parse(
+      [visit(evening), visit({ ...evening, date: "2026-12-15" })],
+      late,
+    );
+    expect(found(validate(stops, late), CODES)).toEqual([
+      ["/stops/0", "outside-request"],
+    ]);
+  });
+
+  it("agrees with the published eval.mjs on every case", () => {
+    expectSameAsEval(CASES, { "outside-request": "OUTSIDE_REQUEST" }, trip);
+  });
+});

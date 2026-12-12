@@ -52,3 +52,9 @@ export const noItem = (i: number, place: string, alias: string): Violation => ({
   alias,
   detail: `${alias} chooses nothing at ${place}.`,
 });
+
+export const outsideRequest = (i: number, reason: string): Violation => ({
+  pointer: `/stops/${i}`,
+  code: "outside-request",
+  detail: `The stop is outside the request: ${reason}.`,
+});
