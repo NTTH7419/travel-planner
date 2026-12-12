@@ -195,3 +195,13 @@
 - **Implementation context:** `TripContext` names people only by run-local alias, and the numeric user IDs sit in a separate server-only type. `PlanningStore` is an interface without an implementation. The review of `docs/contract/eval.md` against `eval.mjs` found no contradiction, but four cases the contract left open, now written down. The new profile and planning contracts are outlines. They make interests free text, where the database design had fixed codes, because the eval requests use plain strings.
 - **Caught by a test:** the first version of the schema reported a second, false error on `end` when `start` was malformed, such as `9am`. The code was fixed and the test kept.
 - **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (147 tests in 9 files). One test runs the published `eval.mjs` on 35 schedules and requires the same verdict as our schema. No real model, network or live database was used.
+
+## 2026-12-12 — PA#3 kickoff: stubs and a fake agent run
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** kickoff step K10 of the PA#3 task split.
+- **Kept:** None recorded yet; the signatures still need the team's review on PR #12.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation context:** `computeCost`, `validatePlan` and `createAgent` are placeholders that throw, so unfinished code cannot pass as a result. Weather is an interface: one forecast is loaded per run or Save, then read synchronously. The fake run ignores its arguments, so it cannot prove that a pin or a removal works.
+- **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (152 tests in 10 files). The published `eval.mjs` found no violation in the fake draft and agreed with its costs. No real model, network or live database was used.
