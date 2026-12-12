@@ -83,11 +83,8 @@ npm test
 - Never read or write `.env`.
 - Never edit `eval.mjs` or the published shared data, including
   `places.json`, `menu_items.json`, `travel_time_matrix.json`, `dataset.json`
-  when provided, weather and requests.
-  Explicit user-approved local exception (11 December 2026): add only
-  checked_at: "2026-11-24" to each places.json entry and update the current
-  catalog SHA. Retain original publisher hashes and label this local copy
-  as team-annotated; no other published-file edits are authorized by it.
+  when provided, weather and requests. Never format, re-save or annotate
+  them; copy them from the publisher and compare hashes.
 - Never loosen a validator rule or a test to make CI green.
 - Never use a total or a per-person cost returned by the model. Money is
   computed only by `compute_cost`, including `totalVnd` on a saved plan.

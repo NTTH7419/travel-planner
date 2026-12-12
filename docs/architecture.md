@@ -146,8 +146,7 @@ and never a fake singleton group.
 ## Database and catalog
 
 Use Supabase PostgreSQL for the catalog and all mutable application state.
-Keep the published scorer and catalog values unchanged, with only the
-explicit user-approved checked_at annotation recorded below for places.json.
+Keep the published scorer and catalog files unchanged, byte for byte.
 The target import verifies hashes, validates references and stores exact
 published place/menu string IDs, then commits the catalog atomically.
 Identity and every catalog relationship are scoped by dataset version.
@@ -256,10 +255,9 @@ agent quotas, both privacy gates and Save idempotency on the deployment.
 
 The travel-eval README, scorer, 12 requests and frozen weather are now in
 `data/travel-eval/`. Their adapter/allocation rules are specified, not yet
-implemented. At the user's explicit request on 11 December, the local
-catalog adds checked_at: "2026-11-24" to each place, with updated current
-SHA and retained publisher fingerprints. This resolves the date mismatch
-locally, not the lecturer's published-byte requirement; see the eval contract. Model/provider, spending cap,
+implemented. The catalog files are exact copies from the product owners'
+commit `08efff7`, and `data/weather.json` is an exact copy of the dev set's
+weather. Model/provider, spending cap,
 photo sources, exact package versions and deployment configuration remain
 implementation work. This decision does not claim a deployment URL or a
 working CLI.

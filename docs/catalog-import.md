@@ -19,10 +19,8 @@ It verifies the exact bytes of `README.md`, `places.json`, `menu_items.json`
 and `travel_time_matrix.json`, parses those same bytes, validates references,
 prices, coordinates, hours and matrix dimensions, and checks 150 places,
 602 menu items and 22,500 travel cells. The trusted hashes are in
-`src/places/catalog.release.ts` and match the repository README. The current
-catalogManifest includes the user-approved checked_at metadata addition;
-publishedManifest retains original publisher fingerprints for provenance.
-The annotated places.json is not byte-identical to that original. The manifest
+`src/places/catalog.release.ts` and match the repository README. They are
+the hashes of the product owners' files at commit `08efff7`. The manifest
 identity is SHA-256 of UTF-8 JSON encoding of `[filename, hash]` pairs in
 `CATALOG_FILES` order. The check date is not an official publisher version.
 
@@ -137,18 +135,13 @@ response; the HTTP/offline composition, auth/groups/trips persistence and
 their contract tests remain separate implementation steps. Import never runs
 on startup or inside an HTTP request.
 
-## Approved date metadata and manifest change
+## Databases imported before 12 December 2026
 
-On 11 December 2026 the user explicitly approved adding
-checked_at: "2026-11-24" to all places in data/places.json and updating its
-SHA-256. The current catalogManifest label identifies this local annotation;
-the original publishedManifest/hash is retained rather than overwritten.
-Verification still rejects all bytes not matching the selected manifest;
-no validator or hash check is disabled. Existing databases keep their old
-release; importing the annotated manifest creates a new immutable release,
-with original string IDs still scoped to dataset version. It does not patch
-old rows or advance already-pinned trips to the new release. No SQL migration
-is needed for the uniform date, already recorded in release metadata.
+Earlier revisions of this branch pinned re-indented copies of the published
+files, and then a copy with a locally added `checked_at`. A database that
+imported either one keeps that release. Importing the published files creates
+a new immutable release; activate it explicitly. Trips already pinned to an
+old release do not move. No SQL migration is needed.
 
 ## Original-ID migration required
 
@@ -179,7 +172,7 @@ numeric IDs, snapshots every catalog table, runs 002 and compares every row
 under original-ID references. It also checks old-schema refusal, preserved
 history/activation/grants, idempotent reruns and original-ID reimport. Store
 and importer tests check exact IDs, ordinal ordering, version isolation,
-unchanged validation guards and approved annotated catalog bytes. These tests are
+unchanged validation guards and published catalog bytes. These tests are
 not evidence of a live Supabase deployment or a Places HTTP implementation.
 Legacy Save v1 numeric fixtures and application user/group/trip/plan IDs are
 separate and unchanged.
