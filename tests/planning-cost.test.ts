@@ -1,18 +1,12 @@
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadCatalogFiles } from "../src/places/catalog.loader.js";
 import { CatalogStore } from "../src/places/catalog.store.js";
 import { computeCost } from "../src/planning/cost.js";
 import { parsePlan, type PlanStop } from "../src/planning/plan.schema.js";
 import type { TripContext } from "../src/trips/trip.context.js";
+import { publishedData, scoreWithEval } from "./eval-runner.js";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
-const data = join(root, "data");
-const catalog = new CatalogStore(loadCatalogFiles(data));
+const catalog = new CatalogStore(loadCatalogFiles(publishedData));
 
 // Prices from the published menu: p001-m1 60,000, p001-m2 30,000,
 // p001-m3 0, p002-m1 60,000. p001 has ticket_price_vnd 60,000 as well.
@@ -175,68 +169,36 @@ describe("computeCost", () => {
   });
 
   it("agrees with the published eval.mjs on every case", () => {
-    const directory = mkdtempSync(join(tmpdir(), "travel-cost-test-"));
-    try {
-      const write = (name: string, lines: unknown[]) => {
-        const path = join(directory, name);
-        writeFileSync(path, lines.map((x) => JSON.stringify(x)).join("\n"));
-        return path;
-      };
-      const request = (id: string) => ({
-        id,
-        asOf: group.asOf,
-        dates: ["2026-12-14"],
-        hours: { from: "08:00", to: "18:00" },
-        startingPoint: "p001",
-        budget: {
-          kind: "group",
-          total: 10_000_000,
-          members: aliases.map((id) => ({ id })),
-        },
-        interests: Object.fromEntries(aliases.map((alias) => [alias, []])),
-      });
-      // The last line states a wrong cost on purpose, to show that the
-      // scorer does report a mismatch when there is one.
-      const lines = [
-        ...CASES.map(([, plan], index) => ({
-          requestId: `c${index}`,
-          stops: plan,
-          perPersonCost: costOf(plan).perPersonCost,
-        })),
-        {
-          requestId: "wrong",
-          stops: CASES[0]![1],
-          perPersonCost: { m1: 1, m2: 60_000, m3: 60_000 },
-        },
-      ];
-      const requests = write(
-        "requests.jsonl",
-        lines.map(({ requestId }) => request(requestId)),
-      );
-      const plans = write(
-        "plans.jsonl",
-        lines.map((line) => ({ ...line, toolCalls: 0, seconds: 1 })),
-      );
-      const report = join(directory, "report.json");
-      const run = spawnSync(
-        process.execPath,
-        [
-          join(root, "data/travel-eval/eval.mjs"),
-          ...["--data", data],
-          ...["--requests", requests, "--plans", plans, "--json", report],
-        ],
-        { encoding: "utf8" },
-      );
-      expect(run.status, run.stderr).toBe(1);
-      const { violations } = JSON.parse(readFileSync(report, "utf8")) as {
-        violations: { request: string; rule: string }[];
-      };
-      const mismatched = violations
-        .filter((entry) => entry.rule === "COST_MISMATCH")
-        .map((entry) => entry.request);
-      expect(mismatched).toEqual(["wrong"]);
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+    const request = (id: string) => ({
+      id,
+      asOf: group.asOf,
+      dates: ["2026-12-14"],
+      hours: { from: "08:00", to: "18:00" },
+      startingPoint: "p001",
+      budget: {
+        kind: "group",
+        total: 10_000_000,
+        members: aliases.map((id) => ({ id })),
+      },
+      interests: Object.fromEntries(aliases.map((alias) => [alias, []])),
+    });
+    // The last case states a wrong cost on purpose, to show that the scorer
+    // does report a mismatch when there is one.
+    const reported = scoreWithEval([
+      ...CASES.map(([, plan], index) => ({
+        request: request(`c${index}`),
+        stops: plan,
+        perPersonCost: costOf(plan).perPersonCost,
+      })),
+      {
+        request: request("wrong"),
+        stops: CASES[0]![1],
+        perPersonCost: { m1: 1, m2: 60_000, m3: 60_000 },
+      },
+    ]);
+    const mismatched = reported
+      .filter((entry) => entry.rule === "COST_MISMATCH")
+      .map((entry) => entry.request);
+    expect(mismatched).toEqual(["wrong"]);
   });
 });
