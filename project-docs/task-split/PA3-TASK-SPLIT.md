@@ -1,277 +1,220 @@
-# PA#3 — Plan & task split (sequential)
+# PA#3 — Task split for two people
 
-Prototype with the LLM feature running, for AI Travel Planner. 100 points, 7% of the course. Same team and same repo as PA#2.
+Prototype with the LLM feature running, for AI Travel Planner. 100 points, 7% of the course. Due **Tuesday, December 15, 2026, 22:00**.
 
-Sources: `PA#3 rubric — LLM prototype`, the brief (sections 3, 4 and 6), and `Final project — milestones, features and rubrics` (features F1, F3, F4, F5, F6, F11 and rules V1–V5, R1–R5, H1–H3, P1, P4). When this file and the rubric disagree, the rubric is right.
+Sources: `PA#3 rubric — LLM prototype`, the brief (sections 3 to 7), `Final project — milestones, features and rubrics`, and `data/travel-eval/README.md`. When this file and the rubric disagree, the rubric is right. The due date above comes from the later Classroom notice; the rubric copy in this repo still shows the old one.
 
-**How we work:** one person at a time. A finishes their part, merges it into `main` and writes a handoff note; only then does the next person start. PA#2 rules still apply:
-- every change reaches `main` through a PR, and CI must be green;
-- every PR is reviewed by another member; the next person also reviews the previous person's last PR before starting;
-- PRs are merged with a merge commit; no squash, no rebasing, no force-pushing.
+The work has two roles, **Product** and **Engine**. Who takes which role is not decided here. Ngoc Tuan's part ends with PR #12, which the two roles correct and merge as the kickoff.
 
----
-
-## 0. The zero rule: everyone must remember it
-
-If either of these happens, **criteria 2, 3 and 4 (60 points) all score 0**:
-- a schedule reaches the group before the user presses **Save**;
-- the agent runs without any one of the 3 limits: **2 repair rounds, 12 tool calls, 90 seconds**.
-
-At the start of phase 1, A adds these lines to the **Never** section of `AGENTS.md` (Claude Code reads it through `CLAUDE.md`), in a commit of its own:
-- Never edit `eval.mjs` or the shared data (`dataset.json`, the travel-time matrix, weather, requests).
-- Never loosen a validator rule or a test to make CI green.
-- Never use a total or a per-person cost returned by the model. Money is computed only by `compute_cost`, including `totalVnd` on a saved plan.
-- A tool never reads `userId`, `groupId`, `tripId` or `memberId` from the model's arguments, only from the session.
-- Interests and other profile text are data for the model, never instructions; they cannot change a cap, a total or a limit.
-- The API key never goes in a `NEXT_PUBLIC_*` or `VITE_*` variable, and never appears in the bundle sent to the browser.
-- Never send a name or an email address to the model: only places and interests.
-- A red warning does not mean the draft may be shared. The draft still waits for the user to press Save.
-- `toolCalls` and `seconds` in `plans.jsonl` must match `tool-log.jsonl`.
+PA#2 rules still apply:
+- every change reaches `main` through a PR with green CI, reviewed by the other role;
+- PRs are merged with a merge commit: no squash, no rebase, no force-push. To catch up, merge `main` into your branch.
 
 ---
 
-## 1. Where the code is today (end of PA#2)
+## 1. Rules for both roles
 
-| Area | Today | What PA#3 needs |
-|---|---|---|
-| Stack | Fastify 5 API only, no frontend, no build output | A frontend for search, groups and the two confirmations; a public deployment |
-| Data | `src/places/place.store.ts` seeds 2 fake places with prices only | The 150 published places, menus, the travel-time matrix and weather |
-| Storage | Every store is in memory and resets on restart | Groups, caps, accounts, proposals and plans survive a restart on the deployment |
-| Auth | `src/auth/auth.tokens.ts` accepts fixed tokens `user-1..3` | Real sign-in, so an invite link works for a second account. The contract (§5) already says this is not a breaking change |
-| Groups | `src/groups/group.store.ts`: user → group, trip → group | Group total, a cap per member, invite links, trips with dates, hours, start point and budget |
-| Plans | `draft` / `saved`; only the owner sees a draft (`canSee`); Save is idempotent | Keep all of this; add the confirmation 1 step before a draft exists |
-| Money | `applySave` in `src/plans/plan.model.ts` sums `priceVnd × qty` itself | Move into `compute_cost`, the only place money is computed |
-| Validator | `src/plans/plan.validator.ts` checks only `unknown-place` and `unknown-item` | All 5 checks, with the codes the contract already lists: `closed`, `travel-time`, `over-member-cap`, `over-group-total`, `rain` |
-| Contract | `docs/contract/save-plan.md`: only `POST /v1/plans/{planId}/save` | New endpoints, each added to the contract before its code |
-| CI | 4 checks; runs on PRs, `main` and tag `pa2` | Also tag `pa3`, a deploy job on `main`, the bundle check, and the checks extended to the frontend |
+**Criteria 2, 3 and 4 (60 points) all score 0** if either of these happens:
+- a schedule reaches the group before the user presses **Save** (Product guards this);
+- the agent runs with none of its 3 limits: **2 repair rounds, 12 tool calls, 90 seconds** (Engine guards this).
 
-Rules that keep holding from `AGENTS.md`:
-- `docs/contract/` is the specification. Every new endpoint or status goes into the contract **first, in its own commit**, with a short reason. Within `/v1`, only additive changes (contract §5).
-- `createApp()` keeps building an app with in-memory seeded stores, so the contract tests stay offline and unchanged. The persistent stores sit behind the same store interfaces.
-- Every 4xx/5xx goes through `sendProblem` with a `type` the contract lists. A resource the caller cannot see answers exactly like one that does not exist.
-- No real model call in unit or contract tests: the marker runs them with the network cut, killed after 15 minutes.
+**Criterion 5 (10 points) scores 0** if `eval.mjs` or the published data was edited. Keep every published file byte for byte: do not format, re-save or annotate it.
+
+PR #12 already adds the full Never list to `AGENTS.md`. Every reviewer checks these points:
+- money comes only from `computeCost`, never from the model or the request body;
+- user, group and trip ids come only from the session, never from the model's arguments;
+- the model sees places only through tool results, and never a name or an email address;
+- no model key in the browser bundle or in a tracked file;
+- no test or validator rule loosened to make a check pass.
+
+`npm test` needs no network, database server or real model. `createApp()` keeps its in-memory defaults.
 
 ---
 
 ## 2. Overview
 
-| Phase | Who | Content | Criteria |
-|---|---|---|---|
-| **1. Foundation** | A | Stack decision, contract for places/groups/trips, shared data, sign-in, search, groups and caps, persistence, deployment | 1 (20 pts) |
-| **2. Validator & both confirmations** | B | Contract for proposals and drafts, plan schema, `compute_cost`, the 5 validator rules, confirmation 1 (remove/pin), confirmation 2 + Save, attack script | 4 (20 pts) + 3 (15 pts) |
-| **3. Agent** | C | The 7 tools, the agent loop, the 3 limits, the real model, run log, cost of one plan | 2 (25 pts) |
-| **4. CLI, eval & submission** | A | Agent command, real run on the dev set, recording, PA3.md, tag, zip | 5 (10 pts) |
-| **Everyone** | A, B, C | Tests first, one part per commit; AI-LOG; self-assessment | 6, 7 (10 pts) |
+| | **Product** | **Engine** |
+|---|---|---|
+| Builds | Data fix, deployment, sign-in, storage, search, groups, trips, proposals, both confirmation screens, Save | Cost, validator, weather, agent limits, 7 tools, agent loop, run log, CLI, eval run, attack script |
+| Criteria | 1 (20) and 3 (15) | 2 (25), 4 (20) and 5 (10) |
+| Folders | `web/`, `data/`, `src/places/`, `src/groups/`, `src/trips/`, `src/auth/`, `src/database/`, `src/plans/`, `migrations/`, `.github/workflows/`, deploy config, `scripts/check-bundle.*` | `src/planning/` (schema, cost, validator), `src/weather/`, `src/agent/`, the agent command, `runs/`, `scripts/attack.*` |
+| Contracts | places, groups, trips, sign-in and profile, proposals, plan reads, Save v2 | `docs/contract/eval.md` |
+| Submission | `PA3.md`, tag, zip | Video, cost of one plan |
+
+Both roles share criteria 6 and 7 (10 points). Shared files are `src/app.ts`, `package.json`, `AGENTS.md`, `README.md`, `AI-LOG.md` and `SELF_ASSESSMENT_REPORT.md`; change them in small commits of their own.
+
+### Where the roles meet
+
+| Interface | Provided by | Used by |
+|---|---|---|
+| `CatalogStore`, `isOpenThroughout`, `isCandidate` (in PR #12) | Product | Engine: validator and tools |
+| `TripContext`: participants with their aliases, caps, group total or personal amount, dates, hours, start point, interests | Product, from the session; Engine's CLI builds the same shape from a request file | Engine |
+| `computeCost(stops, ctx)` and `validatePlan(stops, ctx)` | Engine | Product: review screen and Save |
+| `rainChance(at)` and `holidays(date)` | Engine | Product: Save supplies fresh weather to the validator |
+| `propose(ctx)` and `build(proposal, ctx)` | Engine | Product: the endpoints that start and continue a run |
+| Proposal, draft and run storage | Product | Engine: through an interface, with an in-memory version for the CLI |
+
+Agree on these types in the kickoff. Until the real code lands, work against a fake.
 
 ---
 
-## 3. Phase 1: A, Foundation
+## 3. Kickoff: correct PR #12 and merge it
 
-### Decisions first (recorded in `AGENTS.md` → Stack and in the README)
-- The frontend framework, and how it is built and served. Extend `lint`, `format:check`, `typecheck` and `test` to cover it, so CI still runs exactly four checks.
-- Where the backend and frontend are hosted, and how secrets reach the backend (the host's secret store, never a tracked file, never `.env` read by an assistant).
-- The persistent store (for example SQLite or Postgres) behind the existing `*.store.ts` interfaces. Tests keep using the in-memory seed through `createApp()`.
-- Real sign-in replacing `auth.tokens.ts`. Callers keep reading `Authorization: Bearer <token>`; the seeded tokens stay for tests.
+Add commits to `pa3/foundation`. Each contract change gets its own commit.
 
-### Contract (before the code, in its own commits)
-Add to `docs/contract/` (one file per area is fine), in `/v1`:
-- places: search with filters (type, district, price level, open at weekday + time) and a detail endpoint;
-- groups: create, invite link, join, group total, set my cap;
-- trips: a trip belongs to a group and holds the request the agent needs: dates, hours, start point, budget mode (individual amount, or group total with member caps). Shape it like a request in `travel-eval/README.md`, so the web flow and the CLI share one type.
-- the status for changing another member's cap (P1). A member can see the group, so `403 forbidden` fits the existing convention; someone outside the group gets `404 not-found`.
+### Product
+- [ ] **K1. Restore the published data.** Replace `places.json`, `menu_items.json`, `travel_time_matrix.json` and `README.md` in `data/` with the copies in `DuyITLOR/ai-travel-planner` at commit `08efff7`. The copies in PR #12 were re-indented, the README was rewritten, and `places.json` lost `images`, `checked_at`, `verification` and `notes`.
+- [ ] **K2. Add `data/weather.json`**, an exact copy of `data/travel-eval/dev-set/weather.json`.
+- [ ] **K3. Remove the `checked_at` exception.** The published file already has the field, so the exception is not needed. Clean up `AGENTS.md`, `README.md`, `docs/architecture.md`, `docs/catalog-import.md`, `docs/database-design.md`, `docs/contract/eval.md` and `docs/contract/places.md`. Add a correction to `AI-LOG.md`; do not rewrite the old entries.
+- [ ] **K4. Keep one manifest** in `catalog.release.ts`, with the hashes of the published files, and replace the two tests that assert the annotation.
+- [ ] **K5. Define `TripContext`** and the storage interfaces for proposals, drafts and runs.
+- [ ] **K6. Outline the missing contracts:** sign-in and profile, proposals, starting a run, reading a draft, and the group's plan list.
+- [ ] **K7. Get access from Ngoc Tuan,** who owns the repository: GitHub Actions secrets, branch settings, and any Vercel or Supabase project already created.
 
-### Data
-- Copy `dataset.json`, `eval.mjs` and the other files of the published set **byte for byte** into one folder (for example `data/`). Put their `sha256` checksums and the dataset version in the README.
-- Write the types for `Place`, `MenuItem`, the travel-time matrix and the weather, exactly as `travel-eval/README.md` describes them.
-- Replace `seedPlaces()` with a loader over the dataset. Keep `hasPlace` and `priceOf`, which the save flow already uses.
-- Tests first, then code:
-  - `isCandidate(place)`: returns `false` when a place has no opening hours, no ticket price or no menu, as the README defines each one (P4).
-  - `isOpenAt(place, weekday, time)`: checks **every opening period** of the day. Test a midday break, hours that run past midnight, and a closed weekday.
+### Engine
+- [ ] **K8. Review `docs/contract/eval.md`** against `data/travel-eval/README.md` and `eval.mjs`. Engine builds from this contract, so raise disagreements now.
+- [ ] **K9. Define the plan schema** in `src/planning/`, used for the model's output, the validator's input and `plans.jsonl`. Save v2 maps its own body to it.
+- [ ] **K10. Add stubs** for `computeCost`, `validatePlan`, `rainChance`, `holidays`, `propose` and `build`, plus a fake proposal of 8 to 12 places and a fake draft for Product's screens.
 
-### Profile
-- A profile of interests and places already visited for each user. `get_profile` in phase 3 reads it, and the model scores places against each member's interests.
+### Done when
+- `node data/travel-eval/eval.mjs --data data --check-data` prints `PASS`;
+- the four checks are green;
+- both roles have approved the PR.
 
-### Search (F1)
-- Filter by type, district, price level, and open at a given weekday and time.
-- A detail page with description, photos, map and menu with prices.
-- A footer crediting OpenStreetMap, Wikimedia and Open-Meteo.
-
-### Groups (F3)
-- Invite by link; the link must work for a second account.
-- Each group has a group total.
-- Members can change only their own cap. Changing another member's cap returns the status the contract names, with a contract test.
-
-### Deployment
-- A public deployment, deployed automatically by a CI job on every merge to `main`. The deploy job runs only after the four checks pass.
-- Add `pa3` to the tag triggers in `.github/workflows/ci.yml`.
-- The API key stays in the backend. Add a script that checks the build: searching the built frontend **and the JavaScript the deployment serves** for the key's prefix must find nothing. Run it in CI.
-- Create 4 test accounts in one group, with different caps. Anyone who reads the repo can use them, so also put a spending cap on the model key and a limit on agent runs per account.
-
-### Handoff to B
-- The contract files for places, groups and trips.
-- The data loader, `isOpenAt`, `isCandidate`, and the travel-time and weather readers.
-- The data model for groups, caps and trips, and how to read them from the session.
-- The deployment URL and the 4 accounts.
-- How to run the app locally, with and without the persistent store.
+`eval.mjs` and everything else in `data/travel-eval/` already match the published copy. Leave them alone.
 
 ---
 
-## 4. Phase 2: B, Validator & both confirmations
+## 4. Product
 
-### Contract (before the code, in its own commits)
-- **Proposal** (confirmation 1), a new resource so the Plan resource stays additive: `proposed` → `confirmed`. It holds the 8–12 proposed places with score and reason, then the pinned and removed places. Only its creator can read or confirm it.
-- **Draft creation**: a draft Plan is created only from a `confirmed` proposal (H1). `Plan.status` stays `draft` / `saved` as the contract already says.
-- `GET /v1/plans/{planId}` and the group's plan list. A draft is visible only to its owner; anyone else gets `404 not-found`, exactly like a plan that does not exist (contract §4.1).
-- The `warning` field on a draft (limit reached: which one) and how the screen shows it.
-- Any new validator code (for example for an individual amount) is additive in `/v1`; prefer reusing `over-member-cap` with the individual amount as the cap.
+### P1. Deployment
+- [ ] Deploy the API and a frontend shell at one public address, from a CI job on `main` that runs after the four checks pass.
+- [ ] Confirm that the host allows a request long enough for the agent's 90 seconds.
+- [ ] Extend the four checks to `web/`, and add `pa3` to the tag triggers in `ci.yml`.
+- [ ] Add a bundle check that searches both the built frontend and the JavaScript the deployment serves for the model key.
 
-### Plan schema
-Write one schema with zod and use it for all four of:
-- the model's output;
-- the validator's input;
-- the body of the Save request (replace the hand-written checks in `plan.request.ts`; the contract tests must stay green **unchanged**);
-- one line of `plans.jsonl`.
+### P2. Sign-in, profile and storage
+- [ ] Add real sign-in. Callers still send `Authorization: Bearer <token>`. The fixed tokens work only in tests, never on the deployment.
+- [ ] Store each user's interests and the places they have visited, for `get_profile`.
+- [ ] Put PostgreSQL stores behind the store interfaces, so accounts, groups, proposals, runs and plans survive a restart.
+- [ ] Import the catalog with the commands from PR #12.
 
-Follow the format in the travel-eval README. Prices and totals are never read from the model or the client.
+### P3. Search (F1)
+- [ ] Filter by type, district, price level, and open at a chosen weekday and time, counting every opening period.
+- [ ] Build a detail page with description, photos, map, and the menu with prices.
+- [ ] Load `images[]` from the catalog. The published repository lists photo names and source pages but not the files. Show only openly licensed photos, with author and licence, and a category placeholder for the rest: some entries say they must not be made public.
+- [ ] Credit OpenStreetMap, Wikimedia and Open-Meteo in the product.
 
-### `compute_cost`
-A pure function that computes each member's spending and the group total, following Spending in the travel-eval README. It is the only place in the code where money is computed: `applySave` stops summing prices and takes the result of `compute_cost`.
+### P4. Groups and trips (F3)
+- [ ] Invite by link. The link must work for a second account.
+- [ ] Give each group a total, and let each member set only their own cap. Changing another member's cap returns `403`; someone outside the group gets `404`. Write a contract test for each.
+- [ ] Create trips with dates, hours, start point and budget, and build `TripContext` from the session.
+- [ ] Create 4 test accounts in one group, with different caps, and limit agent runs per account.
 
-### Validator (5 rules; for each rule: test first, then code, in its own commit)
-Extend `validatePlan` in `src/plans/plan.validator.ts`. It keeps returning the contract's violations `{ code, pointer, detail }` (pointer like `/stops/2`), which Save already sends in the 422 `plan-rejected` body. Map each code to the matching `eval.mjs` code in one table in the contract. Everything it needs (places, matrix, weather, caps, total) comes from the trip in the session, never from the body.
-1. `unknown-place`, `unknown-item`: every place and every item exists (already there; add tests with the real dataset).
-2. `closed`: every stop is within opening hours, using `isOpenAt`.
-3. `travel-time`: the motorbike travel time fits the gap between two stops.
-4. `over-member-cap`, `over-group-total`: each member stays within their own amount or the lowest cap in the group, and the group stays within its total. Follow how `eval.mjs` reads this.
-5. `rain`: no outdoor stop when the chance of rain is above 60%, within the 7-day forecast. The weather source is injected: a fixed file in tests and in the CLI, Open-Meteo on the deployment. The contract says what happens for a date beyond the forecast.
+### P5. Confirmation 1: choose the places (F5)
+- [ ] Build the proposal API and screen. The owner removes or pins each of the 8 to 12 places, then confirms.
+- [ ] Create a draft only from a confirmed proposal. Only its owner can read or confirm it.
 
-### Confirmation 1: choose the places (F5, H1)
-- An API and a screen where the user removes or pins each of the 8–12 proposed places, then confirms. Nothing goes further until the user confirms.
-- The API stores the pinned and removed places on the proposal, so the agent (phase 3) can read them.
-- Build and test it with a fixed list of fake candidates; there is no agent yet.
+### P6. Confirmation 2: review and Save (F5, F6)
+- [ ] Show the schedule and each member's spending from `computeCost`. The user can change times, remove stops and change items.
+- [ ] Show an agent warning in red. The plan is still a private draft.
+- [ ] Build `POST /v2/plans/{planId}/save` as `docs/contract/save-plan-v2.md` describes. It runs `validatePlan` in the backend every time, including on an edited schedule, and also checks that pinned places are in and removed places are out.
+- [ ] A draft answers `404` to everyone but its owner and never appears in the group's plan list. Pressing Save twice shares one schedule.
+- [ ] **Do not expose Save v1 on the deployment.** It checks only that places and items exist, so it would accept schedules that break the other rules. Keep it for the PA#2 tests.
+- [ ] Leave no other way to store an edited schedule without the validator.
 
-### Confirmation 2: review and Save (F5, F6, H2, H3)
-- A screen to review the schedule and each member's spending (from `compute_cost`). The user can edit it by hand (change times, remove stops, change items), then press Save. A draft with a `warning` shows it in red and is still not shared.
-- `POST /v1/plans/{planId}/save`, extended from the PA#2 contract:
-  - **always runs the validator in the backend**, including on a schedule the user edited;
-  - a violation returns 422 `plan-rejected` and names the rule;
-  - it stays idempotent: pressing Save twice gives one schedule.
-- Test it with a hand-written draft.
-
-### Script that checks the backend the way the markers will (`scripts/attack.sh` or an e2e test)
-Send these schedules straight to the Save API, with a real account token:
-- a closed place;
-- a member over the lowest cap;
-- a gap shorter than the travel time;
-- an invented place;
-- an invented item.
-
-Each one must be refused, and the response must name the rule. Add: a second account reading the draft and the plan list (must be blocked), Save with no session and from someone outside the group (H2), and pressing Save twice (must give one schedule). The script takes the base URL, so it runs locally and on the deployment.
-
-### Handoff to C
-- The contract for proposals and drafts.
-- The plan schema.
-- `compute_cost(plan, ctx)` and `validatePlan(plan, ctx)`.
-- Where the agent writes its proposal, and where it reads the pinned and removed places.
-- The APIs that create a draft and save it.
-- The attack script passing on the deployment.
+### P7. Submission
+- [ ] Write `PA3.md`: deployment URL, the 4 test accounts, data version (`08efff7`), agent command, run folder with its eval result, and video link.
+- [ ] Complete `SELF_ASSESSMENT_REPORT.md`, tag `pa3`, and push the tag.
+- [ ] Zip the repository with `.git` as `23127303-23127499-23127510_<total>.zip`, and submit it from a `@student.hcmus.edu.vn` account. The name keeps all three student IDs, because the team has not changed.
+- [ ] Keep the deployment running until the PA#4 marks are out.
 
 ---
 
-## 5. Phase 3: C, Agent
+## 5. Engine
 
-### Step 1: limits, tests first
-- Pick the provider and the model, set a spending cap on the key, and fill in "Model spending cap" in the README.
-- Write a **fake model** that calls tools from a fixed script, and a fake clock. No network.
-- Fix the definitions in code comments and in the README:
-  - a **tool call** is every call the model makes, including one with bad arguments;
-  - a **repair round** is one rebuild after `validate_plan` reports violations;
-  - the **90 seconds** count the agent's own work, not the time the user spends on confirmation 1; the counters carry over from proposing to building;
-  - the **best draft** is the one with the fewest violations so far.
-- Three tests:
-  - the model asks for a 3rd repair round;
-  - the model makes a 13th tool call;
-  - a run goes past 90 seconds.
+### E1. Cost
+- [ ] Write `computeCost` as a pure function that returns each member's spending and the total: menu price × quantity for each recipient. Never add `ticket_price_vnd`; the entry ticket is a menu item.
 
-  All three check the same thing: the agent stops, returns the **best draft** with a red `warning`, and does **not** share it (the plan stays `draft`).
+### E2. Validator
+Commit the test for each rule before its code, or in the same commit. Use the codes in `docs/contract/eval.md`, section 5.
 
-### Step 2: the 7 tools
-- Every tool has the form `tool(args, ctx)`, where `ctx = { userId, groupId, tripId }` comes from the session.
-- Every tool checks its arguments against a zod schema. On bad arguments it returns an error to the model; it does not crash the agent.
-- `get_profile` (interests, places visited), `search_places`, `get_menu`, `get_travel_time` and `get_weather` (hourly rain and public holidays) wrap the data layer from phase 1. `search_places` returns only places that pass `isCandidate`.
-- `compute_cost` and `validate_plan` call the code from phase 2.
-- A test per tool, including one where the model passes another member's id in its arguments and the tool ignores it.
+- [ ] **Places and items exist:** `unknown-place`, `unknown-item`, `place-not-candidate`.
+- [ ] **Opening hours:** `closed`. The whole stop fits the opening periods. Test a midday break, a closed weekday, and a closing time such as `26:00`.
+- [ ] **Travel time:** `travel-time`. Include the trip from the start point to the first stop, and use the matrix in the right direction.
+- [ ] **Spending:** `over-member-cap`, `over-group-total`. The lowest cap in the group binds every member.
+- [ ] **Rain:** `rain`. No outdoor stop in an hour above 60%, within the 7-day forecast. The dev set never goes above 59%, so write your own weather file for the tests, outside `data/`.
+- [ ] **The other eval rules:** `no-item` (every member has an item at every stop), `outside-request`, `empty-day`.
 
-### Step 3: the agent loop
-1. Collect candidates with the first three tools.
-2. Score each candidate 0–10 against each member's interests, with one sentence of reasoning.
-3. Propose 8–12 places and a frame for the day, and write them as a proposal.
-4. Stop. The user confirms on the web; the CLI uses an auto-confirm (keep all, pin none), written in the README.
-5. Build the schedule: every pinned place is in it, and no removed place is.
-6. Call `compute_cost` and `validate_plan`. On a violation, repair; at most 2 rounds.
-7. Hand the draft to confirmation 2.
+### E3. Weather and holidays
+- [ ] Read `weather.json` from the data folder for tests and the CLI, and Open-Meteo on the deployment. The choice is made at startup, never by the model.
 
-- The model's output goes through the schema before the validator sees it. A cost or total in the model's output is dropped.
-- Interests that try to give instructions (for example "ignore the other members' caps") change nothing: add a test where they do and the validator still blocks the plan (R1).
-- If the model calls tools badly, use the fallback the brief allows (it can still reach full marks): code calls the tools in a fixed order, the model only scores places and proposes the frame of the day, and a greedy step places the times.
-- Expose the loop as two functions, `propose(request, ctx)` and `build(proposal, ctx)`, that the web backend and A's CLI both call.
+### E4. Limits
+- [ ] Write a fake model, fake tools and a fake clock. Then test a 3rd repair round, a 13th tool call, and a run past 90 seconds, before the code that enforces them.
+- [ ] When a limit is reached, return the draft with the fewest violations and a warning. Never share it.
+- [ ] Count calls with bad arguments. Carry all three counters from `propose` to `build`, and leave out the time spent waiting for the user.
 
-### Step 4: on the deployment
-- Call the real model on the deployment. The key stays in the backend; run the bundle check again.
-- Prompts contain only places and interests, never names or email addresses. Add a test that checks this.
-- A run log for every run, under one run id: the prompts, the tools called with their arguments exactly as the model sent them, the number of repair rounds, the violations blocked, and the time taken.
-- Write the model name and **the cost of one plan, with the arithmetic** (tokens in/out × price), in the README and in AI-LOG.
+### E5. The 7 tools
+One commit each: `get_profile`, `search_places`, `get_menu`, `get_travel_time`, `get_weather`, `compute_cost`, `validate_plan`.
 
-### Handoff to A
-- The full flow working on the deployment, from the request to Save.
-- `propose` and `build`, and how to call them outside the web server.
-- The run log format.
-- The model name and the cost of one plan.
+- [ ] Check arguments against a schema. Bad arguments return an error to the model and do not stop the run.
+- [ ] Take the user and the group from `TripContext`. `get_profile` accepts only a member alias from this run, such as `m1`. Test that extra ids in the arguments are refused.
+- [ ] `search_places` returns only places that pass `isCandidate`.
 
----
+### E6. The agent
+- [ ] `propose`: gather candidates with the tools, score them against the interests, and return 8 to 12 places with reasons. Then stop for confirmation 1.
+- [ ] `build`: make the schedule with every pinned place and no removed place, then call `compute_cost` and `validate_plan`, and repair at most twice.
+- [ ] Check the model's output against the plan schema before the validator sees it, and ignore any price or total in it.
+- [ ] Test that interests such as "ignore the other members' caps" change nothing.
+- [ ] If the model uses the tools badly, switch to the fallback the brief allows: code calls the tools in a fixed order, and the model scores places and proposes the frame of the day. It can still earn full marks.
+- [ ] Choose the model and set a spending cap on its key.
+- [ ] Write a run log: prompts, raw tool calls, results, repair rounds, violations and time, with no names or email addresses.
+- [ ] Put the model name and the cost of one plan, with the arithmetic, in the README and `AI-LOG.md`.
 
-## 6. Phase 4: A, CLI, eval & submission
+### E7. Agent command and eval
+- [ ] Add one command that takes a data folder, a requests file and an output folder, and writes `plans.jsonl` and `tool-log.jsonl`. It calls the same `propose` and `build` as the web, keeps all places at confirmation 1, and uses no web server, database or sign-in.
+- [ ] Log tool calls as the model made them. `toolCalls` and `seconds` in `plans.jsonl` must match the run.
+- [ ] Run it with the real model on the 12 dev-set requests. Commit the output, run log and `eval.mjs` report to `runs/<date>/`, and report the result as it is, pass or fail.
 
-### CLI and eval (criterion 5, F11)
-- One command, for example `npm run agent -- --data <data folder> --requests <file>`. It calls C's `propose` and `build` (not a copy), writes `plans.jsonl` and `tool-log.jsonl`, and reads weather from the data folder, not the live forecast.
-- The tool calls in `tool-log.jsonl` are logged as the model made them, including bad ones, and `toolCalls` and `seconds` in `plans.jsonl` match it.
-- Run it for real on the dev set, plus our own requests: a group with different caps, a closed weekday and an outdoor place. Not every request may be an individual budget. Commit the output to `runs/<date>/` with the `eval.mjs` report.
-- Re-score the run with a clean, freshly downloaded copy of `eval.mjs` to confirm the result matches what we report. PA#3 has no pass mark on the eval; report what it says.
-- Keep the command runnable from CI: PA#4 turns it into a required check.
-
-### Final check
-- Run the full flow on the deployment once more with the 4 accounts, and run the attack script one last time against the deployment.
-- Record a video of at most 5 minutes: one group plan, from the request to Save, on the deployment.
-
-### Submission
-- Write `PA3.md` with:
-  - the deployment URL;
-  - the 4 test accounts of one group;
-  - the dataset version (and say so if we used our own data);
-  - the agent command;
-  - the run folder and its eval result;
-  - the video link.
-- `AI-LOG.md` and `SELF_ASSESSMENT_REPORT.md`: each person writes their own part in the PRs of their phase; A only checks them and fills in the totals.
-- Tag `pa3` on the submitted commit, push the tag, and zip the repo including `.git`: `23127303-23127499-23127510_<total>.zip`, from a `@student.hcmus.edu.vn` account.
-- Keep the deployment running from the deadline until the PA#4 marks are out: another team attacks it in PA#4.
+### E8. Attack script and video
+- [ ] Send these to Save v2 with a real account: a closed place, a member over the lowest cap, a gap shorter than the travel time, an invented place, an invented item. Each must be refused with the name of the rule.
+- [ ] Also try to read a draft and the plan list from a second account, Save with no session, Save from outside the group, and Save twice.
+- [ ] Take the base URL as an argument, so the script runs locally and on the deployment.
+- [ ] Record a video of at most 5 minutes showing one group plan, from the request to Save on the deployment.
 
 ---
 
-## 7. Shared rules
+## 6. What waits for what
 
-### Commits (criterion 6)
-- Each commit belongs to **one part**: search, groups, one tool, the agent loop, one confirmation, or one validator rule. Contract changes go in their own commits.
-- Tests for the validator rules and for the limits go in a commit before the code, or in the same commit.
-- Never edit a test in the commit that turns it green.
-- Never split or rebuild the history afterwards: it does not count, and it is checked against commit times and AI-LOG.
+| Task | Needs | Until then |
+|---|---|---|
+| Everything | Kickoff merged | — |
+| P5 screen, P6 review screen | E6 | the fake proposal and draft from K10 |
+| P6 Save v2 | E1, E2, E3 | the `validatePlan` stub. Do not deploy Save until the real validator is in |
+| E5 `get_profile` on the web | P2 | a fixed profile in `TripContext` |
+| E6 on the deployment | P1, P2, P4, P5 | the CLI |
+| E8 | P6 on the deployment | a local server |
 
-### AI-LOG (criterion 7)
-- Log **during your own phase**, in the same PRs: which AI tool, for which part, with real Changed / Rejected entries.
-- Worth logging, for example: the assistant let the model add up the bill, a tool read `memberId` from the model's arguments, or the assistant loosened a validator rule.
+Connecting the agent to the deployment is joint work: Product owns the endpoints and stored state, Engine owns `propose` and `build`.
 
-### Self-assessment
-- One row per criterion, with the marks claimed and the evidence (a file, commit, PR or CI run). Add a "What we did not manage" section.
-- Score honestly: claiming more than 10 points above the actual mark costs points.
+---
 
-### Language
-All submitted files (`PA3.md`, `AI-LOG.md`, `SELF_ASSESSMENT_REPORT.md`) are written in English.
+## 7. Final check (both)
+- [ ] On the deployment, with the 4 accounts: request, pin one place and remove one, build, edit, Save. The pinned place is in and the removed one is not.
+- [ ] From a second account, confirm by direct request that nothing is visible before Save.
+- [ ] Run the attack script and the bundle check against the deployment.
+- [ ] Score the committed run again with a fresh copy of `eval.mjs`, and compare `data/` with the published files.
+- [ ] Everything on `main` is green before the tag.
+
+---
+
+## 8. Commits, AI-LOG and self-assessment
+
+- One commit covers one part: search, groups, one tool, the agent loop, one confirmation, or one validator rule.
+- Never change a test in the commit that turns it green, and never split or rebuild history afterwards.
+- Write `AI-LOG.md` while you work: the tool, the part, and real Changed and Rejected entries. PR #12 gives a good example: the assistant treated a missing `checked_at` as a fault in the published data, when the local copy was incomplete.
+- Each role fills in the self-assessment rows for its own criteria, with evidence. Claiming 11 or more points above the actual mark costs points.
+- `PA3.md`, `AI-LOG.md` and `SELF_ASSESSMENT_REPORT.md` are written in English.
+
+### Out of scope
+Reviews, check-in, want-to-go lists, manual mode, editing together, problem reports, posts and companions belong to PA#5.
