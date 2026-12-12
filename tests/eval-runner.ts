@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { TripContext } from "../src/trips/trip.context.js";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export const publishedData = join(root, "data");
@@ -21,6 +22,35 @@ export interface EvalViolation {
   readonly request: string;
   readonly rule: string;
   readonly stop: number | null; // 1-based index in the plan as written
+  readonly member: string | null;
+}
+
+// The eval's request line for a trip context. The eval has one window for
+// every date, so it takes the hours and start point of the first day.
+export function evalRequest(id: string, context: TripContext) {
+  const [first] = context.days;
+  if (!first) throw new Error("A trip needs at least one day");
+  const { budget, participants } = context;
+  return {
+    id,
+    asOf: context.asOf,
+    dates: context.days.map(({ date }) => date),
+    hours: { from: first.startTime, to: first.endTime },
+    startingPoint: first.startPlaceId,
+    budget:
+      budget.mode === "individual"
+        ? { kind: "individual", amount: budget.amountVnd }
+        : {
+            kind: "group",
+            total: budget.totalBudgetVnd,
+            members: participants.map(({ alias, capVnd }) =>
+              capVnd === null ? { id: alias } : { id: alias, cap: capVnd },
+            ),
+          },
+    interests: Object.fromEntries(
+      participants.map(({ alias, interests }) => [alias, interests]),
+    ),
+  };
 }
 
 export function scoreWithEval(

@@ -14,7 +14,7 @@ import { parsePlan, type PlanStop } from "../src/planning/plan.schema.js";
 import { validatePlan, type Violation } from "../src/planning/validator.js";
 import type { TripContext } from "../src/trips/trip.context.js";
 import type { WeatherForecast } from "../src/weather/weather.model.js";
-import { publishedData, scoreWithEval } from "./eval-runner.js";
+import { evalRequest, publishedData, scoreWithEval } from "./eval-runner.js";
 
 // A copy of the published data in which p002 has lost its menu, so it is not
 // a candidate. Every published place is one, so this is the only way to test
@@ -63,29 +63,76 @@ const noForecast: WeatherForecast = {
   holiday: () => null,
 };
 
-const stop = (place: string, items: string[], start = "09:00") => ({
+type Line = string | { item: string; qty?: number; for?: string[] };
+
+// A one-hour stop. A line given as a string is that item for everyone.
+const stop = (place: string, items: Line[], start = "09:00") => ({
   date: "2026-12-14",
   place,
   start,
   end: `${String(Number(start.slice(0, 2)) + 1).padStart(2, "0")}:00`,
-  items: items.map((item) => ({ item })),
+  items: items.map((line) =>
+    typeof line === "string" ? { item: line } : line,
+  ),
 });
 
-function stops(...raw: unknown[]): PlanStop[] {
-  const result = parsePlan({ stops: raw }, ["me"]);
+const aliasesOf = (trip: TripContext) =>
+  trip.participants.map(({ alias }) => alias);
+
+// Goes through the plan schema, so defaults are filled in as in a real run.
+function parse(raw: unknown[], trip: TripContext): PlanStop[] {
+  const result = parsePlan({ stops: raw }, aliasesOf(trip));
   if (!result.ok) throw new Error(JSON.stringify(result.errors));
   return result.stops;
 }
+const stops = (...raw: unknown[]) => parse(raw, context);
 
-const validate = (plan: PlanStop[]) =>
-  validatePlan(plan, context, catalog, noForecast);
+const validate = (plan: PlanStop[], trip = context) =>
+  validatePlan(plan, trip, catalog, noForecast);
 
-// [pointer, code] for the codes under test, in a stable order.
+// [pointer, code], plus the member when there is one, for the codes under
+// test, in a stable order.
 const found = (violations: Violation[], codes: readonly string[]) =>
   violations
     .filter(({ code }) => codes.includes(code))
-    .map(({ pointer, code }) => [pointer, code])
+    .map(({ pointer, code, alias }) =>
+      alias ? [pointer, code, alias] : [pointer, code],
+    )
     .sort();
+
+// Scores every case with the published eval.mjs and requires the same faults
+// on the same stops, for the same members. Item pointers are compared at
+// stop level, because the eval reports no item index.
+function expectSameAsEval(
+  cases: readonly (readonly [
+    name: string,
+    plan: PlanStop[],
+    ...rest: unknown[],
+  ])[],
+  evalCode: Readonly<Record<string, string>>,
+  trip = context,
+) {
+  const reported = scoreWithEval(
+    cases.map(([, plan], index) => ({
+      request: evalRequest(`c${index}`, trip),
+      stops: plan,
+      perPersonCost: Object.fromEntries(aliasesOf(trip).map((a) => [a, 0])),
+    })),
+    data,
+  );
+  const evalCodes = Object.values(evalCode);
+  for (const [index, [name, plan]] of cases.entries()) {
+    const ours = validate(plan, trip)
+      .filter(({ code }) => code in evalCode)
+      .map(({ pointer, code, alias }) =>
+        [Number(pointer.split("/")[2]) + 1, evalCode[code], alias ?? ""].join(),
+      );
+    const theirs = reported
+      .filter((v) => v.request === `c${index}` && evalCodes.includes(v.rule))
+      .map((v) => [v.stop, v.rule, v.member ?? ""].join());
+    expect(theirs.sort(), name).toEqual(ours.sort());
+  }
+}
 
 describe("validatePlan: places and items", () => {
   const CODES = ["unknown-place", "unknown-item", "place-not-candidate"];
@@ -140,40 +187,10 @@ describe("validatePlan: places and items", () => {
   });
 
   it("agrees with the published eval.mjs on every case", () => {
-    const EVAL_CODE: Record<string, string> = {
+    expectSameAsEval(CASES, {
       "unknown-place": "PLACE_NOT_FOUND",
       "unknown-item": "ITEM_NOT_FOUND",
       "place-not-candidate": "PLACE_NOT_CANDIDATE",
-    };
-    const request = (id: string) => ({
-      id,
-      asOf: context.asOf,
-      dates: ["2026-12-14"],
-      hours: { from: "08:00", to: "18:00" },
-      startingPoint: "p001",
-      budget: { kind: "individual", amount: 10_000_000 },
-      interests: { me: [] },
     });
-    const reported = scoreWithEval(
-      CASES.map(([, plan], index) => ({
-        request: request(`c${index}`),
-        stops: plan,
-        perPersonCost: { me: 0 },
-      })),
-      data,
-    );
-    for (const [index, [name, plan]] of CASES.entries()) {
-      // Stops map to the eval's 1-based stop number. Item pointers are
-      // compared at stop level, because the eval reports no item index.
-      const ours = found(validate(plan), CODES).map(([pointer, code]) => [
-        Number(pointer!.split("/")[2]) + 1,
-        EVAL_CODE[code!],
-      ]);
-      const theirs = reported
-        .filter((v) => v.request === `c${index}`)
-        .filter((v) => Object.values(EVAL_CODE).includes(v.rule))
-        .map((v) => [v.stop, v.rule]);
-      expect(theirs.map(String).sort(), name).toEqual(ours.map(String).sort());
-    }
   });
 });
