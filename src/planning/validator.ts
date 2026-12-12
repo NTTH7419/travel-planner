@@ -6,6 +6,7 @@ import type { CatalogStore } from "../places/catalog.store.js";
 import type { TripContext } from "../trips/trip.context.js";
 import type { WeatherForecast } from "../weather/weather.model.js";
 import type { PlanStop } from "./plan.schema.js";
+import { itemViolations } from "./rules/items.js";
 import { referenceViolations } from "./rules/references.js";
 import type { Rule } from "./rules/rule.js";
 import type { Violation } from "./violations.js";
@@ -23,7 +24,7 @@ export type ValidatePlan = (
 // The rules of section 5, in the order they report. Each one reports on its
 // own and never changes or reorders the stops. Save must not ship before
 // every rule in section 5 is listed here.
-const RULES: readonly Rule[] = [referenceViolations];
+const RULES: readonly Rule[] = [referenceViolations, itemViolations];
 
 export const validatePlan: ValidatePlan = (stops, context, catalog, forecast) =>
   RULES.flatMap((rule) => rule({ stops, context, catalog, forecast }));

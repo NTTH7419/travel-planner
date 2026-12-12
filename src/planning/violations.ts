@@ -45,3 +45,10 @@ export const unknownItem = (
   code: "unknown-item",
   detail: `${place} has no menu item ${item}.`,
 });
+
+export const noItem = (i: number, place: string, alias: string): Violation => ({
+  pointer: `/stops/${i}`,
+  code: "no-item",
+  alias,
+  detail: `${alias} chooses nothing at ${place}.`,
+});

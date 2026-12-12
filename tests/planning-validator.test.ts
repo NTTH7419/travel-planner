@@ -194,3 +194,68 @@ describe("validatePlan: places and items", () => {
     });
   });
 });
+
+describe("validatePlan: every member chooses an item", () => {
+  const group: TripContext = {
+    ...context,
+    participants: ["m1", "m2"].map((alias) => ({
+      alias,
+      capVnd: null,
+      interests: [],
+      visitedPlaceIds: [],
+    })),
+    budget: { mode: "group", totalBudgetVnd: 10_000_000 },
+  };
+  const plan = (...raw: unknown[]) => parse(raw, group);
+  const CODES = ["no-item"];
+  const CASES: [name: string, plan: PlanStop[], expected: string[][]][] = [
+    ["one line for everyone", plan(stop("p001", ["p001-m1"])), []],
+    [
+      "a separate line for each member",
+      plan(
+        stop("p001", [
+          { item: "p001-m1", for: ["m1"] },
+          { item: "p001-m2", for: ["m2"] },
+        ]),
+      ),
+      [],
+    ],
+    ["a free item, which still counts", plan(stop("p001", ["p001-m3"])), []],
+    [
+      "a member with no line",
+      plan(stop("p001", [{ item: "p001-m1", for: ["m1"] }])),
+      [["/stops/0", "no-item", "m2"]],
+    ],
+    [
+      "a stop with no lines at all",
+      plan(stop("p001", [])),
+      [
+        ["/stops/0", "no-item", "m1"],
+        ["/stops/0", "no-item", "m2"],
+      ],
+    ],
+    [
+      "an unknown item, which still counts as a choice",
+      plan(stop("p001", ["nope"])),
+      [],
+    ],
+    ["an unknown place", plan(stop("p999", [])), []],
+    ["a place that is not a candidate", plan(stop("p002", [])), []],
+    [
+      "each stop on its own",
+      plan(
+        stop("p001", ["p001-m1"]),
+        stop("p003", [{ item: "p003-m1", for: ["m2"] }], "11:00"),
+      ),
+      [["/stops/1", "no-item", "m1"]],
+    ],
+  ];
+
+  it.each(CASES)("reports %s", (_name, stops, expected) => {
+    expect(found(validate(stops, group), CODES)).toEqual(expected);
+  });
+
+  it("agrees with the published eval.mjs on every case", () => {
+    expectSameAsEval(CASES, { "no-item": "NO_ITEM" }, group);
+  });
+});
