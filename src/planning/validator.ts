@@ -6,6 +6,8 @@ import type { CatalogStore } from "../places/catalog.store.js";
 import type { TripContext } from "../trips/trip.context.js";
 import type { WeatherForecast } from "../weather/weather.model.js";
 import type { PlanStop } from "./plan.schema.js";
+import { referenceViolations } from "./rules/references.js";
+import type { Rule } from "./rules/rule.js";
 import type { Violation } from "./violations.js";
 
 export type { Violation, ViolationCode } from "./violations.js";
@@ -18,8 +20,10 @@ export type ValidatePlan = (
   forecast: WeatherForecast,
 ) => Violation[];
 
-// Placeholder until E2. It throws instead of returning an empty list, because
-// an empty list would let Save accept any schedule.
-export const validatePlan: ValidatePlan = () => {
-  throw new Error("validatePlan is not implemented yet");
-};
+// The rules of section 5, in the order they report. Each one reports on its
+// own and never changes or reorders the stops. Save must not ship before
+// every rule in section 5 is listed here.
+const RULES: readonly Rule[] = [referenceViolations];
+
+export const validatePlan: ValidatePlan = (stops, context, catalog, forecast) =>
+  RULES.flatMap((rule) => rule({ stops, context, catalog, forecast }));
