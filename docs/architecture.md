@@ -16,6 +16,8 @@ The [trips contract](contract/trips.md) specifies private personal requests,
 shared group requests and a departure place/time for each activity day.
 The [eval contract](contract/eval.md) defines shared validation, tools and CLI;
 [Save v2](contract/save-plan-v2.md) defines the new personal/group Save flow.
+The [profile](contract/profile.md) and [planning](contract/planning.md) outlines
+cover the signed-in user, runs, proposals and reading plans.
 
 ## Frontend and routing
 
