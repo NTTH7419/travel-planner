@@ -5,6 +5,7 @@ import type { CatalogStore } from "../places/catalog.store.js";
 import type { FieldError } from "../shared/problems.js";
 import type { TripContext } from "../trips/trip.context.js";
 import type { PlanStop } from "./plan.schema.js";
+import { unknownItem, unknownPlace } from "./violations.js";
 
 export interface PlanCost {
   readonly perPersonCost: Readonly<Record<string, number>>;
@@ -85,23 +86,6 @@ function totalPerMember(
     }
   return totals;
 }
-
-const unknownPlace = (i: number, place: string): FieldError => ({
-  pointer: `/stops/${i}`,
-  code: "unknown-place",
-  detail: `There is no place ${place}.`,
-});
-
-const unknownItem = (
-  i: number,
-  j: number,
-  place: string,
-  item: string,
-): FieldError => ({
-  pointer: `/stops/${i}/items/${j}`,
-  code: "unknown-item",
-  detail: `${place} has no menu item ${item}.`,
-});
 
 // Exact or refused, never rounded. No cost is negative, so a total that
 // fits means every member fits too.

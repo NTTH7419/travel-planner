@@ -1,0 +1,47 @@
+// What validate_plan reports, and one builder per violation so every rule
+// (and compute_cost) words and points at a fault the same way.
+// Codes and pointers: docs/contract/eval.md, section 5.
+
+import type { FieldError } from "../shared/problems.js";
+
+export type ViolationCode =
+  | "unknown-place"
+  | "place-not-candidate"
+  | "unknown-item"
+  | "no-item"
+  | "outside-request"
+  | "closed"
+  | "travel-time"
+  | "rain"
+  | "over-member-cap"
+  | "over-group-total"
+  | "empty-day";
+
+export interface Violation extends FieldError {
+  code: ViolationCode;
+  alias?: string; // Save turns it into a numeric userId
+  date?: string;
+}
+
+export const unknownPlace = (i: number, place: string): Violation => ({
+  pointer: `/stops/${i}`,
+  code: "unknown-place",
+  detail: `There is no place ${place}.`,
+});
+
+export const placeNotCandidate = (i: number, place: string): Violation => ({
+  pointer: `/stops/${i}`,
+  code: "place-not-candidate",
+  detail: `${place} has no known opening hours, ticket price or menu.`,
+});
+
+export const unknownItem = (
+  i: number,
+  j: number,
+  place: string,
+  item: string,
+): Violation => ({
+  pointer: `/stops/${i}/items/${j}`,
+  code: "unknown-item",
+  detail: `${place} has no menu item ${item}.`,
+});
