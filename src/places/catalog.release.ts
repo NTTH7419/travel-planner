@@ -20,34 +20,24 @@ export interface CatalogManifest {
   counts: { places: number; menuItems: number; travelTimes: number };
 }
 
-export const publishedManifest: CatalogManifest = {
-  label: "Published catalog checked 2026-11-24 (identified by SHA-256)",
+// The product owners' files, byte for byte, from commit 08efff7 of
+// https://github.com/DuyITLOR/ai-travel-planner. Never edit or re-save them.
+export const catalogManifest: CatalogManifest = {
+  label:
+    "Published catalog checked 2026-11-24 (product owners' commit 08efff7)",
   checkedAt: "2026-11-24",
   publisherVersion: null,
   fileHashes: {
     "README.md":
-      "cae5ae329e0ab99f6e5f46861bd0da2ec8e6ee68b4df20d362fa29da3fba1dd7",
+      "32e7993e36034436fa8dce8562a881b24ea2daab5bed53cfddb6592d7550b276",
     "places.json":
-      "b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730",
+      "c74c2d8543827468af44302c95888900240e30e171746a4960c4184cdcd0434b",
     "menu_items.json":
-      "39614f40b9ee016cd1ba3cf79878c4f6db7780c322bb644f7c0c4f0db355a26c",
+      "a230b0e51f1d59d7be6ec67123cc74960dff837198d6bcb8d4050b6937eb2e95",
     "travel_time_matrix.json":
-      "9a00dd2ccc3e06c3c570f0761e1c9503e12f9b0cb90346dfef3d80eb08be7a46",
+      "98d14d6369938a35e51482ca44207a649cb75052dfa5ca80a9ed8d59e751f535",
   },
   counts: { places: 150, menuItems: 602, travelTimes: 22500 },
-};
-
-// Keep the publisher's fingerprints above as provenance. The user explicitly
-// approved adding checked_at to data/places.json on 2026-12-11; this annotated
-// catalog is the runtime default, not a byte-identical publisher release.
-export const catalogManifest: CatalogManifest = {
-  ...structuredClone(publishedManifest),
-  label: "Catalog with team-added checked_at metadata (2026-12-11)",
-  fileHashes: {
-    ...publishedManifest.fileHashes,
-    "places.json":
-      "7c0662464079a04d4e061283369c872c7d2797c6f456e9202fdcb0e6eb5f0b3b",
-  },
 };
 
 export function parseManifest(value: unknown): CatalogManifest {

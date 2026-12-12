@@ -21,7 +21,6 @@ import {
 import {
   CATALOG_FILES,
   catalogManifest,
-  publishedManifest,
   verifyCatalogFiles,
 } from "../src/places/catalog.release.js";
 import { WEEKDAYS, clockMinute } from "../src/places/catalog.model.js";
@@ -31,7 +30,7 @@ const verified = verifyCatalogFiles(dataDir);
 const temporary = mkdtempSync(join(tmpdir(), "travel-catalog-test-"));
 const changedData = join(temporary, "catalog");
 cpSync(dataDir, changedData, { recursive: true });
-// A new trusted test manifest, without touching the approved catalog inputs.
+// A new trusted test manifest, without touching the published catalog inputs.
 writeFileSync(
   join(changedData, "README.md"),
   "A different checked catalog copy\n",
@@ -479,7 +478,7 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
     await db.execute("ROLLBACK");
   });
 
-  it("keeps the approved annotated catalog bytes unchanged during import", () => {
+  it("keeps the published catalog bytes unchanged during import", () => {
     for (const file of CATALOG_FILES) {
       expect(
         createHash("sha256")
@@ -489,11 +488,14 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
     }
   });
 
-  it("distinguishes the approved annotation from the original published fingerprint", () => {
-    expect(catalogManifest.fileHashes["places.json"]).not.toBe(
-      publishedManifest.fileHashes["places.json"],
+  it("rejects a re-saved copy of the published places, even with equal content", () => {
+    const copy = join(temporary, "re-saved");
+    cpSync(dataDir, copy, { recursive: true });
+    const places: unknown = JSON.parse(
+      readFileSync(join(copy, "places.json"), "utf8"),
     );
-    expect(() => verifyCatalogFiles(dataDir, publishedManifest)).toThrow(
+    writeFileSync(join(copy, "places.json"), JSON.stringify(places, null, 4));
+    expect(() => verifyCatalogFiles(copy)).toThrow(
       "SHA-256 mismatch: places.json",
     );
   });

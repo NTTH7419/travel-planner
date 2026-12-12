@@ -78,32 +78,29 @@ is a string correlation key rather than a numeric trip/plan ID. See the
 ## Published data
 
 The imported source files are in [data/](data/README.md): 150 places, 602 menu
-items and a 150-by-150 motorbike matrix. The publisher records **24 November
-2026** as the check date; the supplied files contain no separate release
-version. On 11 December 2026 the user explicitly approved adding
-checked_at: "2026-11-24" to all 150 places directly in data/places.json.
-This is now a team-annotated catalog, not a byte-identical published copy.
-Original values are unchanged; the SHA-256 table below describes current
-files, not an official newly published version.
+items and a 150-by-150 motorbike matrix. They are exact copies of the product
+owners' files at commit `08efff7` of
+[DuyITLOR/ai-travel-planner](https://github.com/DuyITLOR/ai-travel-planner/tree/08efff7/data).
+The publisher records **24 November 2026** as the check date and gives no
+separate release version. Never edit, format or re-save these files.
 
 | File                           | SHA-256                                                            |
 | ------------------------------ | ------------------------------------------------------------------ |
-| `data/README.md`               | `cae5ae329e0ab99f6e5f46861bd0da2ec8e6ee68b4df20d362fa29da3fba1dd7` |
-| `data/places.json`             | `7c0662464079a04d4e061283369c872c7d2797c6f456e9202fdcb0e6eb5f0b3b` |
-| `data/menu_items.json`         | `39614f40b9ee016cd1ba3cf79878c4f6db7780c322bb644f7c0c4f0db355a26c` |
-| `data/travel_time_matrix.json` | `9a00dd2ccc3e06c3c570f0761e1c9503e12f9b0cb90346dfef3d80eb08be7a46` |
+| `data/README.md`               | `32e7993e36034436fa8dce8562a881b24ea2daab5bed53cfddb6592d7550b276` |
+| `data/places.json`             | `c74c2d8543827468af44302c95888900240e30e171746a4960c4184cdcd0434b` |
+| `data/menu_items.json`         | `a230b0e51f1d59d7be6ec67123cc74960dff837198d6bcb8d4050b6937eb2e95` |
+| `data/travel_time_matrix.json` | `98d14d6369938a35e51482ca44207a649cb75052dfa5ca80a9ed8d59e751f535` |
 
 The published scorer, 12 dev requests and frozen weather are in
 [data/travel-eval/](data/travel-eval/README.md). The CLI must read weather
-from its supplied data folder. The added checked_at supplies the field the
-checker reads as checkedOn. The original places.json SHA-256 was
-`b2ef9a68dfea5e76dc16f535cecaf60f80e956f94b5debb6eba4499e729c6730`;
-publishedManifest in catalog.release.ts retains that baseline, while
-catalogManifest is the approved annotated default. The checker and dev-set
-files remain unchanged. This local metadata addition is not an official
-correction or evidence that the lecturer has waived byte-for-byte comparison.
-The dataset contains no photo URLs; photos require separately sourced assets
-with attribution. All other published files remain byte for byte unchanged.
+from its supplied data folder. Check the data with:
+
+```sh
+node data/travel-eval/eval.mjs --data data --check-data
+```
+
+The `images` entries in `places.json` give file names, authors, licences and
+source pages, but the publisher does not distribute the photo files.
 
 ## Catalog migrations and import
 
