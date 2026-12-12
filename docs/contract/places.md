@@ -386,7 +386,9 @@ When these endpoints are implemented, default `createApp()` must expose a
 fresh in-memory ready catalog loaded from the unchanged published files,
 without a database, network access or real model call. The current catalog
 fixture has DatasetVersion `id: 1`, `label: "places-checked-2026-11-24"`,
-`publisherVersion: null`, `checkedAt: "2026-11-24"`, and no photos.
+`publisherVersion: null`, `checkedAt: "2026-11-24"`, and no photos. The
+published `images` entries name files that the publisher does not distribute,
+so this fixture keeps `photos` empty until photo assets are specified.
 
 It contains 150 places, 602 menu items, 12 categories and 20 districts.
 Admission extrema are 0 and 1,600,000 VND; menu extrema are 0 and 1,800,000
