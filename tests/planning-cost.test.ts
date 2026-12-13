@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadCatalogFiles } from "../src/places/catalog.loader.js";
 import { CatalogStore } from "../src/places/catalog.store.js";
-import { computeCost } from "../src/planning/cost.js";
+import { computeCost, knownSpending } from "../src/planning/cost.js";
 import { parsePlan, type PlanStop } from "../src/planning/plan.schema.js";
 import type { TripContext } from "../src/trips/trip.context.js";
 import { publishedData, scoreWithEval } from "./eval-runner.js";
@@ -200,5 +200,32 @@ describe("computeCost", () => {
       .filter((entry) => entry.rule === "COST_MISMATCH")
       .map((entry) => entry.request);
     expect(mismatched).toEqual(["wrong"]);
+  });
+});
+
+describe("knownSpending", () => {
+  it("counts the known lines when some are unknown", () => {
+    const plan = stops(
+      stop("p001", [{ item: "p001-m1" }, { item: "nope" }]),
+      stop("p999", [{ item: "p999-m1" }], "12:00"),
+    );
+    expect(computeCost(plan, group, catalog).ok).toBe(false);
+    const spending = knownSpending(plan, group, catalog);
+    expect(Object.fromEntries(spending.perMember)).toEqual({
+      m1: 60_000n,
+      m2: 60_000n,
+      m3: 60_000n,
+    });
+    expect(spending.total).toBe(180_000n);
+  });
+
+  it("matches computeCost on a plan with no unknown lines", () => {
+    for (const [name, plan] of CASES) {
+      const spending = knownSpending(plan, group, catalog);
+      const perMember = Object.fromEntries(
+        [...spending.perMember].map(([alias, vnd]) => [alias, Number(vnd)]),
+      );
+      expect(perMember, name).toEqual(costOf(plan).perPersonCost);
+    }
   });
 });

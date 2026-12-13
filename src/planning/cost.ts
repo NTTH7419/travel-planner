@@ -27,55 +27,87 @@ interface Charge {
   readonly recipients: readonly string[]; // aliases
 }
 
-type Charges =
-  { ok: true; charges: Charge[] } | { ok: false; errors: FieldError[] };
+// A plan's lines split in two: the ones the catalog can price, and the
+// unknown places and items it cannot. A plan can have both at once.
+interface PricedLines {
+  readonly known: Charge[];
+  readonly unknown: FieldError[];
+}
 
-type TotalPerMember = Map<string, bigint>; // alias → VND
+// Spending in exact VND, before any conversion to number.
+export interface Spending {
+  readonly perMember: ReadonlyMap<string, bigint>; // alias → VND
+  readonly total: bigint; // the sum of every member
+}
 
 const MAX_VND = BigInt(Number.MAX_SAFE_INTEGER);
 
 // Each recipient of a line pays menu price × qty. ticket_price_vnd is never
 // added: admission is already a menu item. Members who choose nothing cost 0.
+//
+// For Save and the compute_cost tool: an unknown place or item refuses the
+// whole computation, so a partial total is never stored or shown.
 export const computeCost: ComputeCost = (stops, context, catalog) => {
-  const priced = chargesFor(stops, catalog);
-  if (!priced.ok) return priced;
-  const members = context.participants.map(({ alias }) => alias);
-  const totals = totalPerMember(priced.charges, members);
-  return toResult(totals);
+  const lines = priceLines(stops, catalog);
+  if (lines.unknown.length > 0) return { ok: false, errors: lines.unknown };
+  const spending = spendingOf(lines.known, context);
+  return toResult(spending);
 };
 
-// Looks up every price once. An unknown place or item refuses the whole
-// computation: there is no partial total.
-function chargesFor(
+// For the budget rules of the validator: the known lines still count when
+// some are unknown, so a plan over budget is reported alongside its unknown
+// items (section 5). The validator only compares this with the limits.
+export function knownSpending(
+  stops: readonly PlanStop[],
+  context: TripContext,
+  catalog: CatalogStore,
+): Spending {
+  const lines = priceLines(stops, catalog);
+  return spendingOf(lines.known, context);
+}
+
+// Looks up every price once.
+function priceLines(
   stops: readonly PlanStop[],
   catalog: CatalogStore,
-): Charges {
-  const charges: Charge[] = [];
-  const errors: FieldError[] = [];
+): PricedLines {
+  const known: Charge[] = [];
+  const unknown: FieldError[] = [];
   stops.forEach((stop, i) => {
     if (!catalog.hasPlace(stop.place)) {
-      errors.push(unknownPlace(i, stop.place));
+      unknown.push(unknownPlace(i, stop.place));
       return;
     }
     stop.items.forEach((line, j) => {
       const price = catalog.priceOf(stop.place, line.item);
       if (price === undefined) {
-        errors.push(unknownItem(i, j, stop.place, line.item));
+        unknown.push(unknownItem(i, j, stop.place, line.item));
         return;
       }
       const vndEach = BigInt(price) * BigInt(line.qty);
-      charges.push({ vndEach, recipients: line.for });
+      known.push({ vndEach, recipients: line.for });
     });
   });
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, charges };
+  return { known, unknown };
+}
+
+function spendingOf(
+  charges: readonly Charge[],
+  context: TripContext,
+): Spending {
+  const members = context.participants.map(({ alias }) => alias);
+  const perMember = totalPerMember(charges, members);
+  const amounts = [...perMember.values()];
+  const total = amounts.reduce((sum, vnd) => sum + vnd, 0n);
+  return { perMember, total };
 }
 
 // Every member starts at 0, so one who chooses nothing still appears.
 function totalPerMember(
   charges: readonly Charge[],
   members: readonly string[],
-): TotalPerMember {
-  const totals: TotalPerMember = new Map();
+): Map<string, bigint> {
+  const totals = new Map<string, bigint>();
   for (const alias of members) totals.set(alias, 0n);
   for (const { vndEach, recipients } of charges)
     for (const alias of recipients) {
@@ -90,9 +122,7 @@ function totalPerMember(
 
 // Exact or refused, never rounded. No cost is negative, so a total that
 // fits means every member fits too.
-function toResult(totals: TotalPerMember): CostResult {
-  const amounts = [...totals.values()];
-  const total = amounts.reduce((sum, vnd) => sum + vnd, 0n);
+function toResult({ perMember, total }: Spending): CostResult {
   if (total > MAX_VND)
     return {
       ok: false,
@@ -100,7 +130,7 @@ function toResult(totals: TotalPerMember): CostResult {
         { pointer: "", detail: "The cost is too large to compute exactly." },
       ],
     };
-  const perPerson = [...totals].map(([alias, vnd]) => [alias, Number(vnd)]);
+  const perPerson = [...perMember].map(([alias, vnd]) => [alias, Number(vnd)]);
   const perPersonCost = Object.fromEntries(perPerson);
   return { ok: true, cost: { perPersonCost, totalVnd: Number(total) } };
 }
