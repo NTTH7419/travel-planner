@@ -76,3 +76,9 @@ export const closed = (
   code: "closed",
   detail: `${place} is not open for the whole stop, ${date} ${start}-${end}.`,
 });
+
+export const travelTime = (i: number, reason: string): Violation => ({
+  pointer: `/stops/${i}`,
+  code: "travel-time",
+  detail: `There is not enough time to get here: ${reason}.`,
+});

@@ -11,6 +11,7 @@ import { emptyDayViolations } from "./rules/empty-day.js";
 import { itemViolations } from "./rules/items.js";
 import { referenceViolations } from "./rules/references.js";
 import { outsideRequestViolations } from "./rules/outside-request.js";
+import { travelTimeViolations } from "./rules/travel-time.js";
 import type { Rule } from "./rules/rule.js";
 import type { Violation } from "./violations.js";
 
@@ -33,6 +34,7 @@ const RULES: readonly Rule[] = [
   outsideRequestViolations,
   emptyDayViolations,
   closedViolations,
+  travelTimeViolations,
 ];
 
 export const validatePlan: ValidatePlan = (stops, context, catalog, forecast) =>

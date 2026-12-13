@@ -498,3 +498,117 @@ describe("validatePlan: open for the whole stop", () => {
     expectSameAsEval(CASES, { closed: "CLOSED" }, trip);
   });
 });
+
+describe("validatePlan: time to travel between stops", () => {
+  // Monday and Tuesday, 08:00 to 18:00, from p001.
+  const trip: TripContext = {
+    ...context,
+    days: ["2026-12-14", "2026-12-15"].map((date) => ({
+      date,
+      startTime: "08:00",
+      endTime: "18:00",
+      startPlaceId: "p001",
+    })),
+  };
+  const MON = "2026-12-14";
+  const TUE = "2026-12-15";
+  const at = (place: string, start: string, end: string, date = MON) => ({
+    ...stop(place, [`${place}-m1`]),
+    date,
+    start,
+    end,
+  });
+  const plan = (...raw: unknown[]) => parse(raw, trip);
+  const fault = (i: number) => [`/stops/${i}`, "travel-time"];
+  const CODES = ["travel-time"];
+  // Published motorbike minutes: p001 to p003 is 8, p003 to p001 is 9,
+  // p001 to p004 is 6, and p001 to p014 is 7.
+  const CASES: [name: string, plan: PlanStop[], expected: string[][]][] = [
+    [
+      "a first stop exactly the travel time after the start",
+      plan(at("p003", "08:08", "09:00")),
+      [],
+    ],
+    [
+      "a first stop too soon after the start",
+      plan(at("p003", "08:07", "09:00")),
+      [fault(0)],
+    ],
+    [
+      "a gap equal to the travel time",
+      plan(at("p001", "09:00", "10:00"), at("p003", "10:08", "11:00")),
+      [],
+    ],
+    [
+      "the same gap in the other direction, which takes longer",
+      plan(at("p003", "09:00", "10:00"), at("p001", "10:08", "11:00")),
+      [fault(1)],
+    ],
+    [
+      "overlapping stops",
+      plan(at("p001", "09:00", "10:00"), at("p004", "09:30", "10:30")),
+      [fault(1)],
+    ],
+    [
+      "two stops at the same place with no gap",
+      plan(at("p001", "09:00", "10:00"), at("p001", "10:00", "11:00")),
+      [],
+    ],
+    [
+      "stops written out of order, checked in time order",
+      plan(at("p003", "10:07", "11:00"), at("p001", "09:00", "10:00")),
+      [fault(0)],
+    ],
+    [
+      "an unknown place, with no leg into it or out of it",
+      plan(
+        at("p001", "09:00", "10:00"),
+        at("p999", "10:00", "10:30"),
+        at("p003", "10:30", "11:00"),
+      ),
+      [],
+    ],
+    [
+      "a first stop before the window, left to outside-request",
+      plan(at("p014", "07:30", "08:30")),
+      [],
+    ],
+    [
+      "each day leaves the start again",
+      plan(at("p001", "16:00", "17:00"), at("p003", "08:08", "09:00", TUE)),
+      [],
+    ],
+    [
+      "each fault reported on the later stop",
+      plan(
+        at("p003", "08:00", "09:00"),
+        at("p001", "09:05", "10:00"),
+        at("p004", "10:06", "11:00"),
+      ),
+      [fault(0), fault(1)],
+    ],
+  ];
+
+  it.each(CASES)("reports %s", (_name, stops, expected) => {
+    expect(found(validate(stops, trip), CODES)).toEqual(expected);
+  });
+
+  it("reports a start place with no route", () => {
+    const nowhere: TripContext = {
+      ...trip,
+      days: [{ ...trip.days[0]!, startPlaceId: "p999" }],
+    };
+    const stops = parse([at("p001", "09:00", "10:00")], nowhere);
+    expect(validate(stops, nowhere)).toContainEqual(
+      expect.objectContaining({
+        pointer: "/stops/0",
+        code: "travel-time",
+        detail: expect.stringContaining("no route"),
+      }),
+    );
+  });
+
+  it("agrees with the published eval.mjs on every case", () => {
+    expectSameAsEval(CASES, { "travel-time": "TRAVEL_TIME" }, trip);
+  });
+});
