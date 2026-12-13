@@ -8,7 +8,7 @@ import type { WeatherForecast } from "../weather/weather.model.js";
 import type { PlanStop } from "./plan.schema.js";
 import { itemViolations } from "./rules/items.js";
 import { referenceViolations } from "./rules/references.js";
-import { outsideRequestViolations } from "./rules/request.js";
+import { outsideRequestViolations } from "./rules/outside-request.js";
 import type { Rule } from "./rules/rule.js";
 import type { Violation } from "./violations.js";
 
