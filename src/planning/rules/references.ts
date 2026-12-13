@@ -1,13 +1,13 @@
 // Every stop names a known candidate place, and every line a menu item of
 // that place.
 
-import { isCandidate } from "../../places/catalog.model.js";
 import {
   placeNotCandidate,
   unknownItem,
   unknownPlace,
   type Violation,
 } from "../violations.js";
+import { isCandidatePlace } from "./candidate.js";
 import type { Rule } from "./rule.js";
 
 export const referenceViolations: Rule = ({ stops, catalog }) =>
@@ -17,7 +17,7 @@ export const referenceViolations: Rule = ({ stops, catalog }) =>
     if (!place) return [unknownPlace(i, stop.place)];
 
     const violations: Violation[] = [];
-    if (!isCandidate(place, catalog.menuForPlace(place.id)))
+    if (!isCandidatePlace(place, catalog))
       violations.push(placeNotCandidate(i, place.id));
     stop.items.forEach((line, j) => {
       if (catalog.priceOf(place.id, line.item) === undefined)

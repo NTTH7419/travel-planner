@@ -37,5 +37,12 @@ const RULES: readonly Rule[] = [
   travelTimeViolations,
 ];
 
-export const validatePlan: ValidatePlan = (stops, context, catalog, forecast) =>
-  RULES.flatMap((rule) => rule({ stops, context, catalog, forecast }));
+export const validatePlan: ValidatePlan = (
+  stops,
+  context,
+  catalog,
+  forecast,
+) => {
+  const input = { stops, context, catalog, forecast };
+  return RULES.flatMap((rule) => rule(input));
+};

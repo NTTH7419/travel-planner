@@ -5,8 +5,8 @@ import { emptyDay } from "../violations.js";
 import type { Rule } from "./rule.js";
 
 export const emptyDayViolations: Rule = ({ stops, context }) => {
-  const planned = new Set(stops.map(({ date }) => date));
-  return context.days
-    .filter(({ date }) => !planned.has(date))
-    .map(({ date }) => emptyDay(date));
+  const plannedDates = stops.map(({ date }) => date);
+  const planned = new Set(plannedDates);
+  const emptyDays = context.days.filter(({ date }) => !planned.has(date));
+  return emptyDays.map(({ date }) => emptyDay(date));
 };

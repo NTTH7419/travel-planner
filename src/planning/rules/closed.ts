@@ -18,11 +18,8 @@ export const closedViolations: Rule = ({ stops, catalog }) =>
   });
 
 function isOpenFor(place: CatalogPlace, stop: PlanStop): boolean {
-  const { date, start, end } = stop;
-  return isOpenThroughout(
-    place.openingHours,
-    weekdayOf(date),
-    minuteOf(start),
-    minuteOf(end),
-  );
+  const weekday = weekdayOf(stop.date);
+  const from = minuteOf(stop.start);
+  const to = minuteOf(stop.end);
+  return isOpenThroughout(place.openingHours, weekday, from, to);
 }

@@ -40,7 +40,8 @@ export const computeCost: ComputeCost = (stops, context, catalog) => {
   const priced = chargesFor(stops, catalog);
   if (!priced.ok) return priced;
   const members = context.participants.map(({ alias }) => alias);
-  return toResult(totalPerMember(priced.charges, members));
+  const totals = totalPerMember(priced.charges, members);
+  return toResult(totals);
 };
 
 // Looks up every price once. An unknown place or item refuses the whole
@@ -58,13 +59,12 @@ function chargesFor(
     }
     stop.items.forEach((line, j) => {
       const price = catalog.priceOf(stop.place, line.item);
-      if (price === undefined)
+      if (price === undefined) {
         errors.push(unknownItem(i, j, stop.place, line.item));
-      else
-        charges.push({
-          vndEach: BigInt(price) * BigInt(line.qty),
-          recipients: line.for,
-        });
+        return;
+      }
+      const vndEach = BigInt(price) * BigInt(line.qty);
+      charges.push({ vndEach, recipients: line.for });
     });
   });
   return errors.length > 0 ? { ok: false, errors } : { ok: true, charges };
@@ -75,7 +75,8 @@ function totalPerMember(
   charges: readonly Charge[],
   members: readonly string[],
 ): TotalPerMember {
-  const totals: TotalPerMember = new Map(members.map((alias) => [alias, 0n]));
+  const totals: TotalPerMember = new Map();
+  for (const alias of members) totals.set(alias, 0n);
   for (const { vndEach, recipients } of charges)
     for (const alias of recipients) {
       const before = totals.get(alias);
@@ -90,7 +91,8 @@ function totalPerMember(
 // Exact or refused, never rounded. No cost is negative, so a total that
 // fits means every member fits too.
 function toResult(totals: TotalPerMember): CostResult {
-  const total = [...totals.values()].reduce((sum, vnd) => sum + vnd, 0n);
+  const amounts = [...totals.values()];
+  const total = amounts.reduce((sum, vnd) => sum + vnd, 0n);
   if (total > MAX_VND)
     return {
       ok: false,
@@ -98,13 +100,7 @@ function toResult(totals: TotalPerMember): CostResult {
         { pointer: "", detail: "The cost is too large to compute exactly." },
       ],
     };
-  return {
-    ok: true,
-    cost: {
-      perPersonCost: Object.fromEntries(
-        [...totals].map(([alias, vnd]) => [alias, Number(vnd)]),
-      ),
-      totalVnd: Number(total),
-    },
-  };
+  const perPerson = [...totals].map(([alias, vnd]) => [alias, Number(vnd)]);
+  const perPersonCost = Object.fromEntries(perPerson);
+  return { ok: true, cost: { perPersonCost, totalVnd: Number(total) } };
 }
