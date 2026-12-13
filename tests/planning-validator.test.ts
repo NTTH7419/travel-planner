@@ -101,8 +101,14 @@ const found = (violations: Violation[], codes: readonly string[]) =>
     .sort();
 
 // Scores every case with the published eval.mjs and requires the same faults
-// on the same stops, for the same members. Item pointers are compared at
+// on the same stops, for the same members and dates. Item pointers are compared at
 // stop level, because the eval reports no item index.
+// The eval's 1-based stop number, or null for a fault of the whole plan.
+function stopNumber(pointer: string): number | null {
+  const match = /^\/stops\/(\d+)/.exec(pointer);
+  return match ? Number(match[1]) + 1 : null;
+}
+
 function expectSameAsEval(
   cases: readonly (readonly [
     name: string,
@@ -124,12 +130,12 @@ function expectSameAsEval(
   for (const [index, [name, plan]] of cases.entries()) {
     const ours = validate(plan, trip)
       .filter(({ code }) => code in evalCode)
-      .map(({ pointer, code, alias }) =>
-        [Number(pointer.split("/")[2]) + 1, evalCode[code], alias ?? ""].join(),
+      .map(({ pointer, code, alias, date }) =>
+        [stopNumber(pointer), evalCode[code], alias, date].join(),
       );
     const theirs = reported
       .filter((v) => v.request === `c${index}` && evalCodes.includes(v.rule))
-      .map((v) => [v.stop, v.rule, v.member ?? ""].join());
+      .map((v) => [v.stop, v.rule, v.member, v.date].join());
     expect(theirs.sort(), name).toEqual(ours.sort());
   }
 }
@@ -340,5 +346,60 @@ describe("validatePlan: inside the request", () => {
 
   it("agrees with the published eval.mjs on every case", () => {
     expectSameAsEval(CASES, { "outside-request": "OUTSIDE_REQUEST" }, trip);
+  });
+});
+
+describe("validatePlan: a stop on every requested date", () => {
+  const trip: TripContext = {
+    ...context,
+    days: ["2026-12-14", "2026-12-15"].map((date) => ({
+      date,
+      startTime: "08:00",
+      endTime: "18:00",
+      startPlaceId: "p001",
+    })),
+  };
+  const plan = (...raw: unknown[]) => parse(raw, trip);
+  const on = (date: string, place = "p001") => ({
+    ...stop(place, [`${place}-m1`]),
+    date,
+  });
+  const CODES = ["empty-day"];
+  const CASES: [name: string, plan: PlanStop[], expected: string[][]][] = [
+    ["a stop on each date", plan(on("2026-12-14"), on("2026-12-15")), []],
+    ["a date with no stop", plan(on("2026-12-14")), [["/stops", "empty-day"]]],
+    [
+      "an empty plan, one fault per date",
+      plan(),
+      [
+        ["/stops", "empty-day"],
+        ["/stops", "empty-day"],
+      ],
+    ],
+    [
+      "a stop at an unknown place, which still counts",
+      plan(on("2026-12-14"), on("2026-12-15", "p999")),
+      [],
+    ],
+    [
+      "a stop on a date that was not requested, which does not count",
+      plan(on("2026-12-14"), on("2026-12-16")),
+      [["/stops", "empty-day"]],
+    ],
+  ];
+
+  it.each(CASES)("reports %s", (_name, stops, expected) => {
+    expect(found(validate(stops, trip), CODES)).toEqual(expected);
+  });
+
+  it("names the empty date", () => {
+    const [fault] = validate(plan(on("2026-12-14")), trip).filter(
+      ({ code }) => code === "empty-day",
+    );
+    expect(fault).toMatchObject({ pointer: "/stops", date: "2026-12-15" });
+  });
+
+  it("agrees with the published eval.mjs on every case", () => {
+    expectSameAsEval(CASES, { "empty-day": "EMPTY_DAY" }, trip);
   });
 });

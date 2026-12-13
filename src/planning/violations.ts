@@ -58,3 +58,10 @@ export const outsideRequest = (i: number, reason: string): Violation => ({
   code: "outside-request",
   detail: `The stop is outside the request: ${reason}.`,
 });
+
+export const emptyDay = (date: string): Violation => ({
+  pointer: "/stops",
+  code: "empty-day",
+  date,
+  detail: `There is no stop on ${date}.`,
+});

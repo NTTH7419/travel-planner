@@ -23,6 +23,7 @@ export interface EvalViolation {
   readonly rule: string;
   readonly stop: number | null; // 1-based index in the plan as written
   readonly member: string | null;
+  readonly date?: string; // only on faults of a whole day
 }
 
 // The eval's request line for a trip context. The eval has one window for
