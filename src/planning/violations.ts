@@ -93,3 +93,12 @@ export const overMemberCap = (
   alias,
   detail: `${alias} spends ${spentVnd} VND, over ${limit}.`,
 });
+
+export const overGroupTotal = (
+  spentVnd: bigint,
+  totalVnd: bigint,
+): Violation => ({
+  pointer: "",
+  code: "over-group-total",
+  detail: `The group spends ${spentVnd} VND, over its total of ${totalVnd} VND.`,
+});

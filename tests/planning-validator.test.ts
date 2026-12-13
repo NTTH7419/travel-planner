@@ -723,3 +723,59 @@ describe("validatePlan: within each member's limit", () => {
     });
   });
 });
+
+describe("validatePlan: within the group total", () => {
+  // p001-m1 costs 60,000, p001-m2 30,000 and p001-m3 nothing. Nobody set a
+  // cap, so only the total binds.
+  const group: TripContext = {
+    ...context,
+    participants: ["m1", "m2", "m3"].map((alias) => ({
+      alias,
+      capVnd: null,
+      interests: [],
+      visitedPlaceIds: [],
+    })),
+    budget: { mode: "group", totalBudgetVnd: 180_000 },
+  };
+  const plan = (...raw: unknown[]) => parse(raw, group);
+  const at = (items: Line[], start = "09:00") => stop("p001", items, start);
+  const over = [["", "over-group-total"]];
+  const CODES = ["over-group-total"];
+  const CASES: [name: string, plan: PlanStop[], expected: string[][]][] = [
+    ["spending under the total", plan(at(["p001-m2"])), []],
+    ["spending exactly the total", plan(at(["p001-m1"])), []],
+    [
+      "spending over the total",
+      plan(at(["p001-m1", { item: "p001-m2", for: ["m1"] }])),
+      over,
+    ],
+    [
+      "one member's spending that alone is over",
+      plan(at(["p001-m3", { item: "p001-m1", qty: 4, for: ["m2"] }])),
+      over,
+    ],
+    [
+      "an unknown item next to known lines that are over",
+      plan(at([{ item: "p001-m1", qty: 2 }, "nope"])),
+      over,
+    ],
+    ["free entry", plan(at(["p001-m3"])), []],
+  ];
+
+  it.each(CASES)("reports %s", (_name, stops, expected) => {
+    expect(found(validate(stops, group), CODES)).toEqual(expected);
+  });
+
+  it("does not apply to a personal trip", () => {
+    const solo: TripContext = {
+      ...context,
+      budget: { mode: "individual", amountVnd: 10 },
+    };
+    const stops = parse([at(["p001-m1"])], solo);
+    expect(found(validate(stops, solo), CODES)).toEqual([]);
+  });
+
+  it("agrees with the published eval.mjs on every case", () => {
+    expectSameAsEval(CASES, { "over-group-total": "OVER_TOTAL" }, group);
+  });
+});

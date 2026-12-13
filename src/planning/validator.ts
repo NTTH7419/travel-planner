@@ -11,6 +11,7 @@ import { emptyDayViolations } from "./rules/empty-day.js";
 import { itemViolations } from "./rules/items.js";
 import { referenceViolations } from "./rules/references.js";
 import { outsideRequestViolations } from "./rules/outside-request.js";
+import { overGroupTotalViolations } from "./rules/over-group-total.js";
 import { overMemberCapViolations } from "./rules/over-member-cap.js";
 import { travelTimeViolations } from "./rules/travel-time.js";
 import type { Rule } from "./rules/rule.js";
@@ -37,6 +38,7 @@ const RULES: readonly Rule[] = [
   closedViolations,
   travelTimeViolations,
   overMemberCapViolations,
+  overGroupTotalViolations,
 ];
 
 export const validatePlan: ValidatePlan = (
