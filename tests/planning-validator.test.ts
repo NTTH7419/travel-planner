@@ -55,13 +55,29 @@ const context: TripContext = {
   budget: { mode: "individual", amountVnd: 10_000_000 },
 };
 
-// Rules that need no forecast must not ask for one.
-const noForecast: WeatherForecast = {
-  rainChance: () => {
-    throw new Error("no forecast in this test");
-  },
-  holiday: () => null,
-};
+// weather.json as the eval reads it, and the same file as our forecast.
+interface WeatherFile {
+  days: Record<string, { holiday: string | null; rain: (number | null)[] }>;
+}
+
+function forecastFrom(weather: WeatherFile): WeatherForecast {
+  return {
+    rainChance: (date, hour) => weather.days[date]?.rain[hour] ?? null,
+    holiday: (date) => weather.days[date]?.holiday ?? null,
+  };
+}
+
+// A data folder for eval.mjs and the forecast our side reads from it, so both
+// see the same weather.
+interface DataSet {
+  readonly dir: string;
+  readonly forecast: WeatherForecast;
+}
+
+const publishedWeather = JSON.parse(
+  readFileSync(join(data, "weather.json"), "utf8"),
+) as WeatherFile;
+const shared: DataSet = { dir: data, forecast: forecastFrom(publishedWeather) };
 
 type Line = string | { item: string; qty?: number; for?: string[] };
 
@@ -87,8 +103,11 @@ function parse(raw: unknown[], trip: TripContext): PlanStop[] {
 }
 const stops = (...raw: unknown[]) => parse(raw, context);
 
-const validate = (plan: PlanStop[], trip = context) =>
-  validatePlan(plan, trip, catalog, noForecast);
+const validate = (
+  plan: PlanStop[],
+  trip = context,
+  forecast = shared.forecast,
+) => validatePlan(plan, trip, catalog, forecast);
 
 // [pointer, code], plus the member when there is one, for the codes under
 // test, in a stable order.
@@ -100,15 +119,15 @@ const found = (violations: Violation[], codes: readonly string[]) =>
     )
     .sort();
 
-// Scores every case with the published eval.mjs and requires the same faults
-// on the same stops, for the same members and dates. Item pointers are compared at
-// stop level, because the eval reports no item index.
 // The eval's 1-based stop number, or null for a fault of the whole plan.
 function stopNumber(pointer: string): number | null {
   const match = /^\/stops\/(\d+)/.exec(pointer);
   return match ? Number(match[1]) + 1 : null;
 }
 
+// Scores every case with the published eval.mjs and requires the same faults
+// on the same stops, for the same members and dates. Item pointers are
+// compared at stop level, because the eval reports no item index.
 function expectSameAsEval(
   cases: readonly (readonly [
     name: string,
@@ -117,6 +136,7 @@ function expectSameAsEval(
   ])[],
   evalCode: Readonly<Record<string, string>>,
   trip = context,
+  dataSet = shared,
 ) {
   const reported = scoreWithEval(
     cases.map(([, plan], index) => ({
@@ -124,11 +144,11 @@ function expectSameAsEval(
       stops: plan,
       perPersonCost: Object.fromEntries(aliasesOf(trip).map((a) => [a, 0])),
     })),
-    data,
+    dataSet.dir,
   );
   const evalCodes = Object.values(evalCode);
   for (const [index, [name, plan]] of cases.entries()) {
-    const ours = validate(plan, trip)
+    const ours = validate(plan, trip, dataSet.forecast)
       .filter(({ code }) => code in evalCode)
       .map(({ pointer, code, alias, date }) =>
         [stopNumber(pointer), evalCode[code], alias, date].join(),
