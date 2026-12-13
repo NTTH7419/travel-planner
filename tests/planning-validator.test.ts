@@ -612,3 +612,114 @@ describe("validatePlan: time to travel between stops", () => {
     expectSameAsEval(CASES, { "travel-time": "TRAVEL_TIME" }, trip);
   });
 });
+
+describe("validatePlan: within each member's limit", () => {
+  // p001-m1 costs 60,000, p001-m2 30,000 and p001-m3 nothing.
+  const CODES = ["over-member-cap"];
+  const at = (items: Line[], start = "09:00") => stop("p001", items, start);
+  const member = (alias: string, capVnd: number | null) => ({
+    alias,
+    capVnd,
+    interests: [],
+    visitedPlaceIds: [],
+  });
+
+  describe("on a personal trip", () => {
+    const solo: TripContext = {
+      ...context,
+      budget: { mode: "individual", amountVnd: 90_000 },
+    };
+    const plan = (...raw: unknown[]) => parse(raw, solo);
+    const over = [["", "over-member-cap", "me"]];
+    const CASES: [name: string, plan: PlanStop[], expected: string[][]][] = [
+      ["spending under the amount", plan(at(["p001-m1"])), []],
+      ["spending exactly the amount", plan(at(["p001-m1", "p001-m2"])), []],
+      [
+        "spending over the amount",
+        plan(at([{ item: "p001-m1", qty: 2 }])),
+        over,
+      ],
+      [
+        "spending over it across stops",
+        plan(at(["p001-m1"]), at(["p001-m1"], "11:00")),
+        over,
+      ],
+      [
+        "an unknown item next to known lines that are over",
+        plan(at([{ item: "p001-m1", qty: 2 }, "nope"])),
+        over,
+      ],
+      ["free entry", plan(at(["p001-m3"])), []],
+    ];
+
+    it.each(CASES)("reports %s", (_name, stops, expected) => {
+      expect(found(validate(stops, solo), CODES)).toEqual(expected);
+    });
+
+    it("agrees with the published eval.mjs on every case", () => {
+      expectSameAsEval(CASES, { "over-member-cap": "OVER_AMOUNT" }, solo);
+    });
+  });
+
+  describe("in a group", () => {
+    // The lowest cap is m1's 100,000. m3 set no cap.
+    const group: TripContext = {
+      ...context,
+      participants: [
+        member("m1", 100_000),
+        member("m2", 200_000),
+        member("m3", null),
+      ],
+      budget: { mode: "group", totalBudgetVnd: 10_000_000 },
+    };
+    const plan = (...raw: unknown[]) => parse(raw, group);
+    const twoTickets = (who: string) => ({
+      item: "p001-m1",
+      qty: 2,
+      for: [who],
+    });
+    const CASES: [name: string, plan: PlanStop[], expected: string[][]][] = [
+      ["everyone under the lowest cap", plan(at(["p001-m1"])), []],
+      [
+        "a member under their own cap but over the lowest",
+        plan(at(["p001-m3", twoTickets("m2")])),
+        [["", "over-member-cap", "m2"]],
+      ],
+      [
+        "a member with no cap, still bound by the lowest",
+        plan(at(["p001-m3", twoTickets("m3")])),
+        [["", "over-member-cap", "m3"]],
+      ],
+      [
+        "every member over, each reported",
+        plan(at([{ item: "p001-m1", qty: 2 }])),
+        [
+          ["", "over-member-cap", "m1"],
+          ["", "over-member-cap", "m2"],
+          ["", "over-member-cap", "m3"],
+        ],
+      ],
+    ];
+
+    it.each(CASES)("reports %s", (_name, stops, expected) => {
+      expect(found(validate(stops, group), CODES)).toEqual(expected);
+    });
+
+    it("agrees with the published eval.mjs on every case", () => {
+      expectSameAsEval(CASES, { "over-member-cap": "OVER_CAP" }, group);
+    });
+
+    it("binds nobody but the total when no member set a cap", () => {
+      const uncapped: TripContext = {
+        ...group,
+        participants: ["m1", "m2", "m3"].map((alias) => member(alias, null)),
+      };
+      const CASE: [string, PlanStop[]] = [
+        "a large spend",
+        parse([at([{ item: "p001-m1", qty: 10 }])], uncapped),
+      ];
+      expect(found(validate(CASE[1], uncapped), CODES)).toEqual([]);
+      expectSameAsEval([CASE], { "over-member-cap": "OVER_CAP" }, uncapped);
+    });
+  });
+});

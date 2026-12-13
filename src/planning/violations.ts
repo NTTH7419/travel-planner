@@ -82,3 +82,14 @@ export const travelTime = (i: number, reason: string): Violation => ({
   code: "travel-time",
   detail: `There is not enough time to get here: ${reason}.`,
 });
+
+export const overMemberCap = (
+  alias: string,
+  spentVnd: bigint,
+  limit: string,
+): Violation => ({
+  pointer: "",
+  code: "over-member-cap",
+  alias,
+  detail: `${alias} spends ${spentVnd} VND, over ${limit}.`,
+});
