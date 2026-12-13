@@ -9,6 +9,7 @@ import type { PlanStop } from "./plan.schema.js";
 import { closedViolations } from "./rules/closed.js";
 import { emptyDayViolations } from "./rules/empty-day.js";
 import { itemViolations } from "./rules/items.js";
+import { rainViolations } from "./rules/rain.js";
 import { referenceViolations } from "./rules/references.js";
 import { outsideRequestViolations } from "./rules/outside-request.js";
 import { overGroupTotalViolations } from "./rules/over-group-total.js";
@@ -39,6 +40,7 @@ const RULES: readonly Rule[] = [
   travelTimeViolations,
   overMemberCapViolations,
   overGroupTotalViolations,
+  rainViolations,
 ];
 
 export const validatePlan: ValidatePlan = (

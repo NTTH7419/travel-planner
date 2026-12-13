@@ -799,3 +799,101 @@ describe("validatePlan: within the group total", () => {
     expectSameAsEval(CASES, { "over-group-total": "OVER_TOTAL" }, group);
   });
 });
+
+describe("validatePlan: no outdoor stop in the rain", () => {
+  // The published weather never goes above 59%, so these tests use a copy of
+  // the data with a wetter weather.json. On Monday 14 December the 13:00 and
+  // 14:00 hours are 61% and 15:00 is exactly 60%. Monday 21 December, a week
+  // after asOf, is 90% at 13:00 but beyond the forecast.
+  const MON = "2026-12-14";
+  const NEXT_MON = "2026-12-21";
+  const wet = structuredClone(publishedWeather);
+  wet.days[MON]!.rain[13] = 61;
+  wet.days[MON]!.rain[14] = 61;
+  wet.days[MON]!.rain[15] = 60;
+  wet.days[NEXT_MON]!.rain[13] = 90;
+
+  const dir = mkdtempSync(join(tmpdir(), "travel-validator-rain-"));
+  for (const file of [
+    "places.json",
+    "menu_items.json",
+    "travel_time_matrix.json",
+  ])
+    copyFileSync(join(data, file), join(dir, file));
+  writeFileSync(join(dir, "weather.json"), JSON.stringify(wet));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const rainy: DataSet = { dir, forecast: forecastFrom(wet) };
+
+  // All day on both Mondays. p020 is outdoors and always open; p001 is
+  // indoors and open 07:30-17:30.
+  const trip: TripContext = {
+    ...context,
+    days: [MON, NEXT_MON].map((date) => ({
+      date,
+      startTime: "00:00",
+      endTime: "24:00",
+      startPlaceId: "p001",
+    })),
+  };
+  const at = (place: string, start: string, end: string, date = MON) => ({
+    ...stop(place, [`${place}-m1`]),
+    date,
+    start,
+    end,
+  });
+  const plan = (...raw: unknown[]) => parse(raw, trip);
+  const wetAt0 = [["/stops/0", "rain"]];
+  const CODES = ["rain"];
+  const CASES: [name: string, plan: PlanStop[], expected: string[][]][] = [
+    ["an outdoor stop in a dry hour", plan(at("p020", "10:00", "11:00")), []],
+    [
+      "an outdoor stop in a wet hour",
+      plan(at("p020", "13:00", "14:00")),
+      wetAt0,
+    ],
+    [
+      "an outdoor stop ending when the wet hour starts",
+      plan(at("p020", "12:00", "13:00")),
+      [],
+    ],
+    [
+      "an outdoor stop reaching into a wet hour",
+      plan(at("p020", "12:30", "13:30")),
+      wetAt0,
+    ],
+    [
+      "an outdoor stop in an hour of exactly 60%",
+      plan(at("p020", "15:00", "16:00")),
+      [],
+    ],
+    ["an indoor stop in a wet hour", plan(at("p001", "13:00", "14:00")), []],
+    [
+      "an outdoor stop beyond the forecast",
+      plan(at("p020", "13:00", "14:00", NEXT_MON)),
+      [],
+    ],
+    ["an unknown place", plan(at("p999", "13:00", "14:00")), []],
+  ];
+
+  it.each(CASES)("reports %s", (_name, stops, expected) => {
+    const violations = validate(stops, trip, rainy.forecast);
+    expect(found(violations, CODES)).toEqual(expected);
+  });
+
+  it("names every wet hour", () => {
+    const stops = plan(at("p020", "12:30", "15:30"));
+    const violations = validate(stops, trip, rainy.forecast);
+    const fault = violations.find(({ code }) => code === "rain");
+    expect(fault?.detail).toContain("13:00, 14:00.");
+  });
+
+  it("refuses to treat a missing forecast as dry", () => {
+    const gaps: WeatherForecast = { ...rainy.forecast, rainChance: () => null };
+    const stops = plan(at("p020", "10:00", "11:00"));
+    expect(() => validate(stops, trip, gaps)).toThrow(/No forecast/);
+  });
+
+  it("agrees with the published eval.mjs on every case", () => {
+    expectSameAsEval(CASES, { rain: "RAIN" }, trip, rainy);
+  });
+});

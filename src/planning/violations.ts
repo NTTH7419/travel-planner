@@ -102,3 +102,16 @@ export const overGroupTotal = (
   code: "over-group-total",
   detail: `The group spends ${spentVnd} VND, over its total of ${totalVnd} VND.`,
 });
+
+export const rain = (
+  i: number,
+  place: string,
+  wetHours: readonly number[],
+): Violation => {
+  const listed = wetHours.map((hour) => `${hour}:00`).join(", ");
+  return {
+    pointer: `/stops/${i}`,
+    code: "rain",
+    detail: `${place} is outdoors and the chance of rain is above 60%: ${listed}.`,
+  };
+};
