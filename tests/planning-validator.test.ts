@@ -403,3 +403,98 @@ describe("validatePlan: a stop on every requested date", () => {
     expectSameAsEval(CASES, { "empty-day": "EMPTY_DAY" }, trip);
   });
 });
+
+describe("validatePlan: open for the whole stop", () => {
+  // Monday and Tuesday, all day, so only opening hours limit the stops.
+  const trip: TripContext = {
+    ...context,
+    days: ["2026-12-14", "2026-12-15"].map((date) => ({
+      date,
+      startTime: "00:00",
+      endTime: "24:00",
+      startPlaceId: "p001",
+    })),
+  };
+  const MON = "2026-12-14";
+  const TUE = "2026-12-15";
+  const at = (place: string, date: string, start: string, end: string) => ({
+    ...stop(place, [`${place}-m1`]),
+    date,
+    start,
+    end,
+  });
+  const plan = (...raw: unknown[]) => parse(raw, trip);
+  const closedAt0 = [["/stops/0", "closed"]];
+  const CODES = ["closed"];
+  // p001 opens 07:30-17:30 daily. p005 opens 07:30-11:30 and 13:30-17:00 on
+  // Monday. p008 is closed on Monday. p098 opens 14:00-26:00 daily, so
+  // Monday's hours run into Tuesday until 02:00.
+  const CASES: [name: string, plan: PlanStop[], expected: string[][]][] = [
+    ["a stop inside the hours", plan(at("p001", MON, "09:00", "10:00")), []],
+    [
+      "a stop from opening to closing",
+      plan(at("p001", MON, "07:30", "17:30")),
+      [],
+    ],
+    [
+      "a stop that starts before opening",
+      plan(at("p001", MON, "07:00", "08:00")),
+      closedAt0,
+    ],
+    [
+      "a stop that ends after closing",
+      plan(at("p001", MON, "17:00", "18:00")),
+      closedAt0,
+    ],
+    [
+      "a stop in the morning period",
+      plan(at("p005", MON, "10:30", "11:30")),
+      [],
+    ],
+    [
+      "a stop across the midday break",
+      plan(at("p005", MON, "11:00", "14:00")),
+      closedAt0,
+    ],
+    [
+      "a stop inside the midday break",
+      plan(at("p005", MON, "12:00", "13:00")),
+      closedAt0,
+    ],
+    [
+      "a weekday the place is closed",
+      plan(at("p008", MON, "09:00", "10:00")),
+      closedAt0,
+    ],
+    [
+      "the same place on a day it opens",
+      plan(at("p008", TUE, "09:00", "10:00")),
+      [],
+    ],
+    ["a stop until midnight", plan(at("p098", MON, "23:00", "24:00")), []],
+    [
+      "a stop after midnight, inside the previous day's hours",
+      plan(at("p098", TUE, "00:30", "02:00")),
+      [],
+    ],
+    [
+      "a stop after the previous day's hours have ended",
+      plan(at("p098", TUE, "02:00", "03:00")),
+      closedAt0,
+    ],
+    [
+      "a place that is not a candidate, which is still checked",
+      plan(at("p002", MON, "09:00", "10:00")),
+      closedAt0,
+    ],
+    ["an unknown place", plan(at("p999", MON, "09:00", "10:00")), []],
+  ];
+
+  it.each(CASES)("reports %s", (_name, stops, expected) => {
+    expect(found(validate(stops, trip), CODES)).toEqual(expected);
+  });
+
+  it("agrees with the published eval.mjs on every case", () => {
+    expectSameAsEval(CASES, { closed: "CLOSED" }, trip);
+  });
+});

@@ -3,6 +3,7 @@
 // Codes and pointers: docs/contract/eval.md, section 5.
 
 import type { FieldError } from "../shared/problems.js";
+import type { PlanStop } from "./plan.schema.js";
 
 export type ViolationCode =
   | "unknown-place"
@@ -64,4 +65,14 @@ export const emptyDay = (date: string): Violation => ({
   code: "empty-day",
   date,
   detail: `There is no stop on ${date}.`,
+});
+
+export const closed = (
+  i: number,
+  place: string,
+  { date, start, end }: Pick<PlanStop, "date" | "start" | "end">,
+): Violation => ({
+  pointer: `/stops/${i}`,
+  code: "closed",
+  detail: `${place} is not open for the whole stop, ${date} ${start}-${end}.`,
 });

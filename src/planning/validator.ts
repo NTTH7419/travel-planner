@@ -6,6 +6,7 @@ import type { CatalogStore } from "../places/catalog.store.js";
 import type { TripContext } from "../trips/trip.context.js";
 import type { WeatherForecast } from "../weather/weather.model.js";
 import type { PlanStop } from "./plan.schema.js";
+import { closedViolations } from "./rules/closed.js";
 import { emptyDayViolations } from "./rules/empty-day.js";
 import { itemViolations } from "./rules/items.js";
 import { referenceViolations } from "./rules/references.js";
@@ -31,6 +32,7 @@ const RULES: readonly Rule[] = [
   itemViolations,
   outsideRequestViolations,
   emptyDayViolations,
+  closedViolations,
 ];
 
 export const validatePlan: ValidatePlan = (stops, context, catalog, forecast) =>
