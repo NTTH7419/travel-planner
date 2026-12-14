@@ -17,21 +17,21 @@ import {
 import { isCandidatePlace } from "../../planning/rules/candidate.js";
 import type { TripContext } from "../../trips/trip.context.js";
 import type { ToolResult } from "../limited-toolbox.js";
-import { checkArgs, text, type ToolSession } from "./tool.js";
+import { checkArgs, nonEmptyText, type ToolSession } from "./tool.js";
 
 // Chosen for the model's context: 20 short entries are about 800 tokens. No
 // type has more places than this, so a search by type is never cut.
 export const SEARCH_LIMIT = 20;
 
 const searchArgs = z.strictObject({
-  type: text.optional(),
-  district: text.optional(),
+  type: nonEmptyText.optional(),
+  district: nonEmptyText.optional(),
   setting: z.enum(["indoor", "outdoor"]).optional(),
   date: localDateSchema.optional(),
   time: localTimeSchema.optional(),
   priceLevel: z.int().min(1).max(4).optional(),
 });
-type Search = z.output<typeof searchArgs>;
+type Filters = z.output<typeof searchArgs>;
 
 const DAY = 24 * 60;
 
@@ -39,19 +39,19 @@ export function searchPlaces(raw: unknown, session: ToolSession): ToolResult {
   const args = checkArgs(searchArgs, raw);
   if (!args.ok) return args;
   const known = knownValuesFor(args.value, session.catalog);
-  if (known) return { ok: true, value: { ...NOTHING, known } };
+  if (known) return { ok: true, value: { ...NO_MATCHES, known } };
   const matches = matchingPlaces(args.value, session);
   const ranked = bestFitsFirst(matches, session.context);
   const shown = ranked.slice(0, SEARCH_LIMIT);
-  return { ok: true, value: answer(ranked, shown) };
+  return { ok: true, value: searchAnswer(ranked, shown) };
 }
 
-const NOTHING = { total: 0, shown: 0, places: [] };
+const NO_MATCHES = { total: 0, shown: 0, places: [] };
 
 // A type or district the catalog does not have matches nothing. The answer
 // then lists the values it does have, so the next call can be right.
-function knownValuesFor(search: Search, catalog: CatalogStore) {
-  const { type, district } = search;
+function knownValuesFor(filters: Filters, catalog: CatalogStore) {
+  const { type, district } = filters;
   const types: readonly string[] = CATEGORIES;
   const districts = districtsOf(catalog);
   const known: { type?: readonly string[]; district?: readonly string[] } = {};
@@ -68,17 +68,20 @@ function districtsOf(catalog: CatalogStore): string[] {
   return [...new Set(districts)].sort();
 }
 
-function matchingPlaces(search: Search, session: ToolSession): CatalogPlace[] {
+function matchingPlaces(
+  filters: Filters,
+  session: ToolSession,
+): CatalogPlace[] {
   const { catalog, context } = session;
   return catalog
     .allPlaces()
     .filter((place) => isCandidatePlace(place, catalog))
-    .filter((place) => matchesFilters(place, search))
-    .filter((place) => isOpenFor(place, search, context.asOf));
+    .filter((place) => matchesFilters(place, filters))
+    .filter((place) => isOpenFor(place, filters, context.asOf));
 }
 
-function matchesFilters(place: CatalogPlace, search: Search): boolean {
-  const { type, district, setting, priceLevel } = search;
+function matchesFilters(place: CatalogPlace, filters: Filters): boolean {
+  const { type, district, setting, priceLevel } = filters;
   if (type !== undefined && place.category !== type) return false;
   if (district !== undefined && place.district !== district) return false;
   if (setting !== undefined && place.indoorOutdoor !== setting) return false;
@@ -88,8 +91,12 @@ function matchesFilters(place: CatalogPlace, search: Search): boolean {
 
 // A time asks for an instant: on the date, or on asOf without one. A date
 // alone asks for any opening that day.
-function isOpenFor(place: CatalogPlace, search: Search, asOf: string): boolean {
-  const { date, time } = search;
+function isOpenFor(
+  place: CatalogPlace,
+  filters: Filters,
+  asOf: string,
+): boolean {
+  const { date, time } = filters;
   const hours = place.openingHours;
   if (time !== undefined) {
     const instant = instantOf(date ?? asOf, time);
@@ -131,7 +138,7 @@ function groupInterests(context: TripContext): Set<string> {
   return new Set(typed.map((interest) => interest.trim().toLowerCase()));
 }
 
-function answer(ranked: readonly CatalogPlace[], shown: CatalogPlace[]) {
+function searchAnswer(ranked: readonly CatalogPlace[], shown: CatalogPlace[]) {
   const places = shown.map(summaryOf);
   if (shown.length === ranked.length) {
     return { total: ranked.length, shown: shown.length, places };

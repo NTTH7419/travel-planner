@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { checkArgs, text } from "../src/agent/tools/tool.js";
+import { checkArgs, nonEmptyText } from "../src/agent/tools/tool.js";
 
-const args = z.strictObject({ place: text, hour: z.int().max(23).default(9) });
+const args = z.strictObject({
+  place: nonEmptyText,
+  hour: z.int().max(23).default(9),
+});
 
 describe("checkArgs", () => {
   it("gives the parsed arguments with their defaults", () => {

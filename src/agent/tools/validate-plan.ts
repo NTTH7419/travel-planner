@@ -20,13 +20,13 @@ export function validatePlanTool(
   const args = checkArgs(stopsArgs(context), raw);
   if (!args.ok) return args;
   const found = validatePlan(args.value.stops, context, catalog, forecast);
-  const violations = found.slice(0, MAX_VIOLATIONS).map(shortened);
+  const violations = found.slice(0, MAX_VIOLATIONS).map(withShortDetail);
   const valid = found.length === 0;
   const hidden = found.length - violations.length;
   if (hidden === 0) return { ok: true, value: { valid, violations } };
   return { ok: true, value: { valid, violations, more: hidden } };
 }
 
-function shortened(violation: Violation): Violation {
+function withShortDetail(violation: Violation): Violation {
   return { ...violation, detail: shortLine(violation.detail) };
 }

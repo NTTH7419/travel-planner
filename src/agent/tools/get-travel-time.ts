@@ -4,9 +4,9 @@
 
 import { z } from "zod";
 import type { ToolResult } from "../limited-toolbox.js";
-import { checkArgs, text, type ToolSession } from "./tool.js";
+import { checkArgs, nonEmptyText, type ToolSession } from "./tool.js";
 
-const travelArgs = z.strictObject({ from: text, to: text });
+const travelArgs = z.strictObject({ from: nonEmptyText, to: nonEmptyText });
 
 export function getTravelTime(raw: unknown, session: ToolSession): ToolResult {
   const args = checkArgs(travelArgs, raw);
@@ -14,7 +14,7 @@ export function getTravelTime(raw: unknown, session: ToolSession): ToolResult {
   const { from, to } = args.value;
   const travel = session.catalog.travelTime(from, to);
   if (!travel) {
-    return { ok: false, error: unknownPlaces(args.value, session) };
+    return { ok: false, error: unknownPlaceError(args.value, session) };
   }
   return { ok: true, value: { from, to, ...travel } };
 }
@@ -22,7 +22,7 @@ export function getTravelTime(raw: unknown, session: ToolSession): ToolResult {
 // Names each argument that is not a place, so the model fixes the right one.
 // The loader makes the matrix hold every place, so that is the only way to
 // miss.
-function unknownPlaces(
+function unknownPlaceError(
   args: { from: string; to: string },
   session: ToolSession,
 ): string {

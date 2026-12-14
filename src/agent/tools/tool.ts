@@ -24,7 +24,7 @@ export type Tool = (raw: unknown, session: ToolSession) => ToolResult;
 // Tools declare their arguments with z.strictObject, so an argument the
 // contract does not list, such as a userId, is refused instead of ignored.
 // A string argument must not be empty, as the eval checks.
-export const text = z.string().min(1, "must not be empty");
+export const nonEmptyText = z.string().min(1, "must not be empty");
 
 // The stops of compute_cost and validate_plan. Recipients must be members of
 // this run, which only the session knows.

@@ -5,9 +5,9 @@
 
 import { z } from "zod";
 import type { ToolResult } from "../limited-toolbox.js";
-import { checkArgs, text, type ToolSession } from "./tool.js";
+import { checkArgs, nonEmptyText, type ToolSession } from "./tool.js";
 
-const profileArgs = z.strictObject({ member: text });
+const profileArgs = z.strictObject({ member: nonEmptyText });
 
 export function getProfile(raw: unknown, session: ToolSession): ToolResult {
   const args = checkArgs(profileArgs, raw);

@@ -4,9 +4,9 @@
 
 import { z } from "zod";
 import type { ToolResult } from "../limited-toolbox.js";
-import { checkArgs, text, type ToolSession } from "./tool.js";
+import { checkArgs, nonEmptyText, type ToolSession } from "./tool.js";
 
-const menuArgs = z.strictObject({ place: text });
+const menuArgs = z.strictObject({ place: nonEmptyText });
 
 export function getMenu(raw: unknown, session: ToolSession): ToolResult {
   const args = checkArgs(menuArgs, raw);

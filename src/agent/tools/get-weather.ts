@@ -28,34 +28,37 @@ export function getWeather(raw: unknown, session: ToolSession): ToolResult {
   const { context, forecast } = session;
   const holiday = forecast.holiday(date);
   if (!isInWindow(date, context.asOf)) {
-    return { ok: true, value: { date, holiday, ...beyondForecast } };
+    return { ok: true, value: { date, holiday, ...outsideWindow } };
   }
   if (hour === undefined) {
-    return { ok: true, value: { date, holiday, ...dayOf(forecast, date) } };
+    return {
+      ok: true,
+      value: { date, holiday, ...dayForecast(forecast, date) },
+    };
   }
   const chance = forecast.rainChance(date, hour);
-  return { ok: true, value: { date, hour, holiday, ...hourOf(chance) } };
+  return { ok: true, value: { date, hour, holiday, ...hourForecast(chance) } };
 }
 
-const beyondForecast = {
+const outsideWindow = {
   forecast: "unavailable",
   reason: "the forecast covers only the 7 days from the trip's asOf date",
 };
 
-const noNumber = {
+const missingNumbers = {
   forecast: "unavailable",
   reason: "the weather source has no forecast for this time",
 };
 
-function dayOf(forecast: WeatherForecast, date: string) {
+function dayForecast(forecast: WeatherForecast, date: string) {
   const rain = HOURS.map((hour) => forecast.rainChance(date, hour));
-  if (rain.includes(null)) return noNumber;
+  if (rain.includes(null)) return missingNumbers;
   const wetHours = HOURS.filter((hour) => rain[hour]! > RAIN_ABOVE);
   return { forecast: "available", rain, wetHours };
 }
 
-function hourOf(chance: number | null) {
-  if (chance === null) return noNumber;
+function hourForecast(chance: number | null) {
+  if (chance === null) return missingNumbers;
   return {
     forecast: "available",
     rainChance: chance,
