@@ -8,7 +8,7 @@ describe("checkArgs", () => {
   it("gives the parsed arguments with their defaults", () => {
     expect(checkArgs(args, { place: "p001" })).toEqual({
       ok: true,
-      args: { place: "p001", hour: 9 },
+      value: { place: "p001", hour: 9 },
     });
   });
 

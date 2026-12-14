@@ -16,9 +16,9 @@ export interface ToolSession {
   readonly forecast: WeatherForecast;
 }
 
-// A tool takes the arguments exactly as the model sent them and checks them
-// first, with checkArgs.
-export type Tool = (args: unknown, session: ToolSession) => ToolResult;
+// A tool takes the arguments raw, exactly as the model sent them, and checks
+// them first, with checkArgs.
+export type Tool = (raw: unknown, session: ToolSession) => ToolResult;
 
 // Tools declare their arguments with z.strictObject, so an argument the
 // contract does not list, such as a userId, is refused instead of ignored.
@@ -26,23 +26,23 @@ export type Tool = (args: unknown, session: ToolSession) => ToolResult;
 export const text = z.string().min(1, "must not be empty");
 
 export type CheckedArgs<T> =
-  | { readonly ok: true; readonly args: T }
+  | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: string };
 
 // The failure is already a ToolResult, so a tool returns it as it is.
 export function checkArgs<Schema extends z.ZodType>(
   schema: Schema,
-  args: unknown,
+  raw: unknown,
 ): CheckedArgs<z.output<Schema>> {
   // A string is what the model sent when its arguments were not JSON.
-  if (typeof args === "string") {
+  if (typeof raw === "string") {
     return { ok: false, error: "the arguments are not valid JSON" };
   }
-  const parsed = schema.safeParse(args);
+  const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     return { ok: false, error: describeIssues(parsed.error.issues) };
   }
-  return { ok: true, args: parsed.data };
+  return { ok: true, value: parsed.data };
 }
 
 // One line per problem, each naming the argument it is about.
