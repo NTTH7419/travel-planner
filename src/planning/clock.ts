@@ -20,3 +20,10 @@ export function daysBetween(from: string, to: string): number {
   const end = Date.parse(`${to}T00:00:00Z`);
   return (end - start) / 86_400_000;
 }
+
+// The date a number of days later; earlier when `days` is negative.
+export function addDays(date: string, days: number): string {
+  const start = Date.parse(`${date}T00:00:00Z`);
+  const later = new Date(start + days * 86_400_000);
+  return later.toISOString().slice(0, 10);
+}
