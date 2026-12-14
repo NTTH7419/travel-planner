@@ -238,3 +238,15 @@
 - **Checked against the real service:** one request to Open-Meteo confirmed the parameters and the answer's shape (168 local hours for 7 days), and the new parser read that answer. Tests use an injected `fetch` and no network.
 - **Caught by mutation checks:** allowing a 13th call, a 3rd repair, work at exactly 90 seconds, forgetting propose's time, or keeping a result that arrives after the deadline each made the limit tests fail. All mutations were reverted.
 - **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (299 tests in 18 files). No real model, live database or network was used in tests.
+
+## 2026-12-14 — PA#3 Product: accounts, groups and trips (P2, P4)
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** tasks P2 and P4 of the PA#3 task split in one pull request, on branch `feat/product-accounts`.
+- **Kept:** the user accepted combining P2 and P4, and the order of the parts: contract, sign-in, tables, profile, groups, trips, then the web pages.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation context:** every route works on store interfaces, with an in-memory and a PostgreSQL version. One test suite, written from the contracts, runs on both. The PA#2 group store became `legacy-group.store.ts`, because Save v1 still needs its fixtures. `TripService.runInput` builds the Engine's `TripContext` from the session and the stores. The limit on agent runs per account moves to P5, which adds the table of runs. The starting point is chosen from place names built into the web app until the places API exists.
+- **Test scope:** `catalog.postgres.test.ts` and `catalog.migration.test.ts` list every migration by name, so `003_accounts_groups_trips.sql` was added to the lists. No rule was loosened.
+- **Caught by the checks:** checking each commit with `git stash` left conflict markers in one file; the commits had not been pushed and were rebuilt. Six of seven deliberate faults made the tests fail. The seventh, removing the lock on a group, cannot fail on the embedded single-connection database. On a disposable PostgreSQL 17, 25 of 25 rounds of simultaneous joins failed without the lock and none failed with it.
+- **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (427 tests in 24 files), and so did the build and the bundle check. The pages were driven in a headless browser against the in-memory API with three accounts. A real Supabase sign-in, and migration 003 on the Supabase database, are not verified yet. No real model was used.

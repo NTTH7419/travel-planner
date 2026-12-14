@@ -108,7 +108,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA travel_planner TO travel_planner_api;
 
 The example assumes that `travel_planner_api` already exists. Do not grant
 browser roles access or use the migration login for HTTP requests. Later
-mutable application tables need specific grants in their own migrations.
+mutable application tables need specific grants in their own migrations. Migration 003 grants its own tables when `travel_planner_api` exists; create
+the login before running it.
 
 Connections use a bounded pool of one connection for these administrative
 commands. TLS verifies the server certificate by default; optionally supply
