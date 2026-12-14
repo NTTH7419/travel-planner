@@ -124,9 +124,11 @@ function bestFitsFirst(
   );
 }
 
+// Members type their interests; place tags are lower case.
 function groupInterests(context: TripContext): Set<string> {
   const lists = context.participants.map(({ interests }) => interests);
-  return new Set(lists.flat());
+  const typed = lists.flat();
+  return new Set(typed.map((interest) => interest.trim().toLowerCase()));
 }
 
 function answer(ranked: readonly CatalogPlace[], shown: CatalogPlace[]) {

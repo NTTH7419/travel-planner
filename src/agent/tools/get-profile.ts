@@ -17,7 +17,7 @@ export function getProfile(raw: unknown, session: ToolSession): ToolResult {
     ({ alias }) => alias === member,
   );
   if (!participant) {
-    return { ok: false, error: `there is no member "${member}" in this run` };
+    return { ok: false, error: '"member" is not a member of this run' };
   }
   return {
     ok: true,

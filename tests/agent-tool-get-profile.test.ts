@@ -29,7 +29,7 @@ describe("get_profile", () => {
     for (const member of ["m9", "M1", "me", " m1"]) {
       expect(getProfile({ member }, session)).toEqual({
         ok: false,
-        error: expect.stringContaining(`"${member}"`),
+        error: '"member" is not a member of this run',
       });
     }
   });

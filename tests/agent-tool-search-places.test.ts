@@ -199,6 +199,26 @@ describe("search_places", () => {
     expect(fit(places[0]!)).toBe(2);
   });
 
+  it("reads interests without case or spaces", () => {
+    const typed = {
+      ...session.context,
+      participants: [
+        {
+          alias: "m1",
+          capVnd: null,
+          interests: [" History", "CULTURE "],
+          visitedPlaceIds: [],
+        },
+      ],
+    };
+    const exact = search({ district: "Quận 1" }).places;
+    const result = searchPlaces(
+      { district: "Quận 1" },
+      { ...session, context: typed },
+    );
+    expect(result).toMatchObject({ ok: true, value: { places: exact } });
+  });
+
   it("gives a short summary, with a name for every place", () => {
     const [place] = search({ type: "street_food", district: "Quận 1" }).places;
     expect(Object.keys(place!).sort()).toEqual([

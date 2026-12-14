@@ -45,12 +45,22 @@ export function checkArgs<Schema extends z.ZodType>(
   return { ok: true, value: parsed.data };
 }
 
+// An error goes back into the model's context, so it stays small however
+// much the model sent: a few problems, each on one short line.
+const MAX_PROBLEMS = 5;
+const MAX_LINE = 120;
+
 // One line per problem, each naming the argument it is about.
 function describeIssues(issues: readonly z.core.$ZodIssue[]): string {
-  const lines = issues.map((issue) => {
-    const path = issue.path.map(String).join(".");
-    if (path === "") return issue.message;
-    return `"${path}": ${issue.message}`;
-  });
-  return lines.join("\n");
+  const shown = issues.slice(0, MAX_PROBLEMS).map(describeIssue);
+  const hidden = issues.length - shown.length;
+  if (hidden > 0) shown.push(`and ${hidden} more`);
+  return shown.join("\n");
+}
+
+function describeIssue(issue: z.core.$ZodIssue): string {
+  const path = issue.path.map(String).join(".");
+  const line = path === "" ? issue.message : `"${path}": ${issue.message}`;
+  if (line.length <= MAX_LINE) return line;
+  return `${line.slice(0, MAX_LINE)}…`;
 }

@@ -33,6 +33,19 @@ describe("checkArgs", () => {
     });
   });
 
+  it("keeps the error small however much was sent", () => {
+    const many = z.strictObject({ stops: z.array(z.int()) });
+    const answer = checkArgs(many, { stops: Array(50).fill("x") });
+    if (answer.ok) throw new Error("expected an error");
+    const lines = answer.error.split("\n");
+    expect(lines).toHaveLength(6);
+    expect(lines.at(-1)).toBe("and 45 more");
+
+    const longKey = checkArgs(args, { place: "p001", ["k".repeat(5000)]: 1 });
+    if (longKey.ok) throw new Error("expected an error");
+    expect(longKey.error.length).toBeLessThanOrEqual(121);
+  });
+
   it("refuses arguments that are not an object", () => {
     for (const raw of [null, ["p001"], 7]) {
       expect(checkArgs(args, raw).ok).toBe(false);
