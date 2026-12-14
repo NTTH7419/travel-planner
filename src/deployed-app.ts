@@ -15,6 +15,7 @@ import { PostgresGroupStore } from "./groups/group.postgres.js";
 import { PostgresReleaseStore } from "./places/release.postgres.js";
 import { PostgresProfileStore } from "./profile/profile.postgres.js";
 import { createHttpApp, type HttpOptions } from "./shared/http.js";
+import { PostgresTripStore } from "./trips/trip.postgres.js";
 
 // Public values, so a deployment needs no setting for them.
 const SUPABASE_URL = "https://lnvwvnqjuypbjnxpkdlt.supabase.co";
@@ -47,6 +48,7 @@ export function createDeployedApp(
     releases: new PostgresReleaseStore(database),
     profiles,
     groups: new PostgresGroupStore(database),
+    trips: new PostgresTripStore(database),
     now: options.now ?? (() => new Date()),
     publicOrigin: options.publicOrigin ?? env.PUBLIC_ORIGIN ?? PUBLIC_ORIGIN,
   });

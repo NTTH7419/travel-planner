@@ -10,12 +10,16 @@ import type { ReleaseStore } from "./places/release.store.js";
 import { profileRoutes } from "./profile/profile.routes.js";
 import { ProfileService } from "./profile/profile.service.js";
 import type { ProfileStore } from "./profile/profile.store.js";
+import { tripRoutes } from "./trips/trip.routes.js";
+import { TripService } from "./trips/trip.service.js";
+import type { TripStore } from "./trips/trip.store.js";
 
 export interface ApiDeps {
   authenticate: Authenticate;
   releases: ReleaseStore;
   profiles: ProfileStore;
   groups: GroupStore;
+  trips: TripStore;
   now: () => Date;
   publicOrigin: string;
 }
@@ -32,5 +36,10 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     prefix,
     authenticate,
     service: new GroupService(deps),
+  });
+  app.register(tripRoutes, {
+    prefix,
+    authenticate,
+    service: new TripService(deps),
   });
 }

@@ -17,6 +17,7 @@ import { seedPlans } from "./plans/plan.store.js";
 import { seedProfiles } from "./profile/profile.store.js";
 import { createHttpApp } from "./shared/http.js";
 import { IdempotencyStore } from "./shared/idempotency.js";
+import { seedTrips } from "./trips/trip.store.js";
 
 export interface AppOptions {
   // The clock behind every timestamp and expiry. Tests may pass a fixed one.
@@ -33,6 +34,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     releases: new FileReleaseStore(),
     profiles,
     groups: seedGroups((userId) => profiles.nameOf(userId)),
+    trips: seedTrips(),
     now,
     publicOrigin: "https://travel-planner.example",
   });
