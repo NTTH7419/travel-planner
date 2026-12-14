@@ -11,6 +11,7 @@ import {
   type VerifyToken,
 } from "./auth/supabase.js";
 import { pooledDatabase, type Database } from "./database/database.js";
+import { PostgresGroupStore } from "./groups/group.postgres.js";
 import { PostgresReleaseStore } from "./places/release.postgres.js";
 import { PostgresProfileStore } from "./profile/profile.postgres.js";
 import { createHttpApp, type HttpOptions } from "./shared/http.js";
@@ -45,6 +46,7 @@ export function createDeployedApp(
     authenticate: verifiedTokens(verifyToken, profiles),
     releases: new PostgresReleaseStore(database),
     profiles,
+    groups: new PostgresGroupStore(database),
     now: options.now ?? (() => new Date()),
     publicOrigin: options.publicOrigin ?? env.PUBLIC_ORIGIN ?? PUBLIC_ORIGIN,
   });

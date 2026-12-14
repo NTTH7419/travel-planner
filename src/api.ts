@@ -3,6 +3,9 @@
 
 import type { FastifyInstance } from "fastify";
 import type { Authenticate } from "./auth/authenticate.js";
+import { groupRoutes } from "./groups/group.routes.js";
+import { GroupService } from "./groups/group.service.js";
+import type { GroupStore } from "./groups/group.store.js";
 import type { ReleaseStore } from "./places/release.store.js";
 import { profileRoutes } from "./profile/profile.routes.js";
 import { ProfileService } from "./profile/profile.service.js";
@@ -12,6 +15,7 @@ export interface ApiDeps {
   authenticate: Authenticate;
   releases: ReleaseStore;
   profiles: ProfileStore;
+  groups: GroupStore;
   now: () => Date;
   publicOrigin: string;
 }
@@ -23,5 +27,10 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     prefix,
     authenticate,
     service: new ProfileService(deps.profiles, deps.releases),
+  });
+  app.register(groupRoutes, {
+    prefix,
+    authenticate,
+    service: new GroupService(deps),
   });
 }
