@@ -4,13 +4,18 @@
   "version": "0.1.0",
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "scripts": {
-    "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\" --no-error-on-unmatched-pattern",
-    "format:check": "prettier --check src tests eslint.config.mjs package.json tsconfig.json README.md .github/workflows/ci.yml",
-    "typecheck": "tsc --noEmit",
+    "dev:api": "tsx watch src/server.ts",
+    "dev:web": "cd web && react-router dev",
+    "build": "cd web && react-router build",
+    "lint": "eslint src tests api scripts web",
+    "format:check": "prettier --check src tests api scripts web eslint.config.mjs package.json tsconfig.json vercel.json README.md .github/workflows/ci.yml",
+    "typecheck": "tsc --noEmit && react-router typegen web && tsc --noEmit -p web",
     "test": "vitest run",
+    "check:bundle": "tsx scripts/check-bundle.ts",
+    "check:deployment": "tsx scripts/check-deployment.ts",
     "db:migrate": "tsx src/database/cli.ts migrate",
     "catalog:check": "tsx src/database/cli.ts check",
     "catalog:import": "tsx src/database/cli.ts import",
@@ -19,18 +24,28 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^10.0.1",
+    "@react-router/dev": "^8.5.4",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.73.0",
+    "vite": "^8.4.2",
     "vitest": "^5.1.1"
   },
   "dependencies": {
+    "@react-router/node": "^8.5.4",
     "fastify": "^5.12.8",
+    "isbot": "^5.2.5",
     "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.4",
     "zod": "^4.6.7"
   }
 }

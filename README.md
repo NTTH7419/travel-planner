@@ -3,8 +3,9 @@
 AI Travel Planner currently contains the PA#2 harness, Save Plan endpoint,
 contract tests, and the published place dataset. The PA#3 architecture below
 is selected for implementation. Catalog SQL migrations and a transactional
-import command are available; production HTTP database adapters, frontend
-and cloud deployment are not implemented yet.
+import command are available. A frontend shell in `web/` and the Vercel
+deployment setup exist; sign-in, the HTTP database adapters and the product
+screens are not implemented yet.
 
 ## Group member
 
@@ -129,7 +130,7 @@ isolated PA#2 stores; the Places HTTP API is the next implementation step.
 
 ## Development
 
-Install Node.js 24 or newer. From a fresh clone, run:
+Install Node.js 24. From a fresh clone, run:
 
 ```sh
 npm ci
@@ -144,10 +145,40 @@ The four checks run unchanged in CI. `npm test` runs the contract tests for
 [the contract](docs/contract/save-plan.md). If Vitest discovers no tests,
 the command fails in both local development and CI.
 
+To work on the web app, start the API and the web server in two terminals. The
+web server forwards `/v1` and `/v2` to the API on port 3000.
+
+```sh
+npm run dev:api
+npm run dev:web
+```
+
+## Deployment
+
+The site is https://travelplanner-fit.vercel.app. `vercel.json` serves the
+built `web/` app as static files and sends `/v1` and `/v2` to one function,
+`api/index.ts`. The function runs `createDeployedApp()`, which never registers
+Save v1 or the fixed PA#2 tokens.
+
+On a push to `main`, the CI job `Deploy` waits for every other job, deploys,
+and then checks the live site. Vercel's own deployments of `main` are turned
+off; pull requests still get a preview. The job needs three GitHub Actions
+secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`.
+
+```sh
+npm run build
+npm run check:bundle
+npm run check:bundle -- --url https://travelplanner-fit.vercel.app
+npm run check:deployment -- --url https://travelplanner-fit.vercel.app
+```
+
+`check:bundle` fails when a secret is in the local build or, with `--url`, in
+the JavaScript a deployment serves.
+
 ## CI and branch protection
 
-The workflow runs the four checks on every pull request, pushes to `main`, and
-the submission tag `pa2`. Require all four named CI jobs on `main` and require
+The workflow runs the four checks, and a build with the bundle check, on every
+pull request, pushes to `main`, and the submission tags `pa2` and `pa3`. Require all four named CI jobs on `main` and require
 a pull request before merging. Keep direct pushes and force pushes blocked.
 
 ## Assistant rules, permissions and secrets
