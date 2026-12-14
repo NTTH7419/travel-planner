@@ -1,6 +1,7 @@
-// Group membership: which users and which trips belong to which group.
+// Group membership for Save v1 and its PA#2 fixtures: which users and which
+// trips belong to which group. Everything else uses group.store.ts.
 
-export class GroupStore {
+export class LegacyGroupStore {
   constructor(
     // user id -> group id (users in no group are absent)
     private readonly userGroup: ReadonlyMap<number, number>,
@@ -14,8 +15,8 @@ export class GroupStore {
   }
 }
 
-export function seedGroups(): GroupStore {
-  return new GroupStore(
+export function seedLegacyGroups(): LegacyGroupStore {
+  return new LegacyGroupStore(
     new Map([
       [1, 1],
       [2, 1],
