@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import type { CatalogStore } from "../../places/catalog.store.js";
+import { stopsSchema } from "../../planning/plan.schema.js";
 import type { TripContext } from "../../trips/trip.context.js";
 import type { WeatherForecast } from "../../weather/weather.model.js";
 import type { ToolResult } from "../limited-toolbox.js";
@@ -24,6 +25,13 @@ export type Tool = (raw: unknown, session: ToolSession) => ToolResult;
 // contract does not list, such as a userId, is refused instead of ignored.
 // A string argument must not be empty, as the eval checks.
 export const text = z.string().min(1, "must not be empty");
+
+// The stops of compute_cost and validate_plan. Recipients must be members of
+// this run, which only the session knows.
+export function stopsArgs(context: TripContext) {
+  const aliases = context.participants.map(({ alias }) => alias);
+  return z.strictObject({ stops: stopsSchema(aliases) });
+}
 
 export type CheckedArgs<T> =
   | { readonly ok: true; readonly value: T }
@@ -50,17 +58,24 @@ export function checkArgs<Schema extends z.ZodType>(
 const MAX_PROBLEMS = 5;
 const MAX_LINE = 120;
 
-// One line per problem, each naming the argument it is about.
-function describeIssues(issues: readonly z.core.$ZodIssue[]): string {
-  const shown = issues.slice(0, MAX_PROBLEMS).map(describeIssue);
-  const hidden = issues.length - shown.length;
+export function describeProblems(lines: readonly string[]): string {
+  const shown = lines.slice(0, MAX_PROBLEMS).map(shortLine);
+  const hidden = lines.length - shown.length;
   if (hidden > 0) shown.push(`and ${hidden} more`);
   return shown.join("\n");
 }
 
-function describeIssue(issue: z.core.$ZodIssue): string {
-  const path = issue.path.map(String).join(".");
-  const line = path === "" ? issue.message : `"${path}": ${issue.message}`;
+export function shortLine(line: string): string {
   if (line.length <= MAX_LINE) return line;
   return `${line.slice(0, MAX_LINE)}…`;
+}
+
+// One line per problem, each naming the argument it is about.
+function describeIssues(issues: readonly z.core.$ZodIssue[]): string {
+  const lines = issues.map((issue) => {
+    const path = issue.path.map(String).join(".");
+    if (path === "") return issue.message;
+    return `"${path}": ${issue.message}`;
+  });
+  return describeProblems(lines);
 }
