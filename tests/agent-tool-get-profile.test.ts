@@ -21,7 +21,7 @@ describe("get_profile", () => {
   it("gives only interests and visited places", () => {
     expect(getProfile({ member: "m1" }, session)).toEqual({
       ok: true,
-      value: { interests: ["history", "coffee"], visitedPlaces: ["p001"] },
+      value: { interests: ["history", "culture"], visitedPlaces: ["p001"] },
     });
   });
 

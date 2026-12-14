@@ -24,7 +24,7 @@ export const context: TripContext = {
     {
       alias: "m1",
       capVnd: null,
-      interests: ["history", "coffee"],
+      interests: ["history", "culture"],
       visitedPlaceIds: ["p001"],
     },
     { alias: "m2", capVnd: 200_000, interests: [], visitedPlaceIds: [] },
