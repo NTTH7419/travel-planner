@@ -18,7 +18,11 @@ async function check(
   init: RequestInit,
   accepts: (response: Response, body: string) => boolean,
 ): Promise<void> {
-  const response = await fetch(new URL(path, origin), init);
+  const response = await fetch(new URL(path, origin), {
+    ...init,
+    redirect: "manual",
+    signal: AbortSignal.timeout(20_000),
+  });
   const body = await response.text();
   const passed = accepts(response, body);
   console.log(`${passed ? "ok  " : "FAIL"} ${what} (${response.status})`);

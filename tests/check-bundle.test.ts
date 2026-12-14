@@ -99,6 +99,20 @@ describe("readDeployment", () => {
     expect(findSecrets(files, [])).toHaveLength(1);
   });
 
+  it("refuses a redirect, such as a sign-in page in front of the site", async () => {
+    server = createServer((request, response) => {
+      const signIn = request.url === "/sign-in";
+      response.writeHead(signIn ? 200 : 302, { location: "/sign-in" });
+      response.end('<script src="/sign-in"></script>');
+    });
+    await new Promise<void>((done) => server!.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as AddressInfo;
+
+    await expect(readDeployment(`http://127.0.0.1:${port}`)).rejects.toThrow(
+      "answered 302",
+    );
+  });
+
   it("fails when a script cannot be read", async () => {
     const url = await serve({ "/": '<script src="/assets/gone.js"></script>' });
 

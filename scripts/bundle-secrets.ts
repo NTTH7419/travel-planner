@@ -74,7 +74,11 @@ export async function readDeployment(url: string): Promise<BrowserFile[]> {
   const files: BrowserFile[] = [];
 
   for (const address of queue) {
-    const response = await fetch(address);
+    // A redirect leads to another page, such as a sign-in page, so fail on it.
+    const response = await fetch(address, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(20_000),
+    });
     if (!response.ok) throw new Error(`${address} answered ${response.status}`);
     const text = await response.text();
     files.push({ name: address, text });
