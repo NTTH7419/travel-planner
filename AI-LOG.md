@@ -249,4 +249,26 @@
 - **Implementation context:** every route works on store interfaces, with an in-memory and a PostgreSQL version. One test suite, written from the contracts, runs on both. The PA#2 group store became `legacy-group.store.ts`, because Save v1 still needs its fixtures. `TripService.runInput` builds the Engine's `TripContext` from the session and the stores. The limit on agent runs per account moves to P5, which adds the table of runs. The starting point is chosen from place names built into the web app until the places API exists.
 - **Test scope:** `catalog.postgres.test.ts` and `catalog.migration.test.ts` list every migration by name, so `003_accounts_groups_trips.sql` was added to the lists. No rule was loosened.
 - **Caught by the checks:** checking each commit with `git stash` left conflict markers in one file; the commits had not been pushed and were rebuilt. Six of seven deliberate faults made the tests fail. The seventh, removing the lock on a group, cannot fail on the embedded single-connection database. On a disposable PostgreSQL 17, 25 of 25 rounds of simultaneous joins failed without the lock and none failed with it.
+- **Commit history:** the parts were committed in batches once they worked, not one by one as each was written, so several commits are seconds apart. The tests of the API were committed before its code, and no test changed in a later commit of the branch. From P5 on, each part is committed when it is finished.
 - **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (427 tests in 24 files), and so did the build and the bundle check. The pages were driven in a headless browser against the in-memory API with three accounts. A real Supabase sign-in, and migration 003 on the Supabase database, are not verified yet. No real model was used.
+
+## 2026-12-14 — PA#3 Product: Supabase setup and first live deployment
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** prepare the team's Supabase database for the deployment, and find out why the Vercel site failed.
+- **Kept:** the user let the assistant apply the catalog migrations and import the published data.
+- **Changed:** None.
+- **Rejected:** changing the password of the database administrator as part of the setup. The API does not use that account.
+- **Implementation context:** migrations 001 and 002 were applied and the catalog was imported and activated as release 1: 150 places, 602 menu items and 22,500 travel times. The API signs in as its own role, `travel_planner_api`, which can only read the catalog until migration 003 is applied.
+- **Caught by the checks:** after PR #15 was merged, the Deploy job failed twice because repository secrets were missing: first all three, then `VERCEL_ORG_ID`. The old, broken deployment stayed online until the secrets were added.
+- **Verification:** this completes the P1 entry above, which left the live site unverified. The Deploy job of `main` then passed, including its checks of the live address and of the JavaScript it serves. The site answers 200, and an unknown `/v1` path answers with problem details.
+
+## 2026-12-14 — PA#3 review of the rules against the rubrics
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** read the brief, the rubrics and the task split, and report which rules are missing.
+- **Kept:** recording the commit history of P2 and P4 in this log.
+- **Changed:** None.
+- **Rejected:** adding more rules to `AGENTS.md`, and fixing the other findings now. The user judged them not serious.
+- **Findings left open:** interests are free text, so a member could type an email address there and it would reach the model; `Build` runs in CI but is not a required check on `main`; the model and its spending cap are not chosen yet.
+- **Verification:** `AGENTS.md` already holds all seven mistakes the PA#3 rubric asks for in the never list. The four files taken from the product owners' `data/` folder have the same Git blob IDs as the published ones, and `eval.mjs --check-data` printed `PASS`. No code changed.
