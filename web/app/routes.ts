@@ -1,6 +1,20 @@
-import { index, route, type RouteConfig } from "@react-router/dev/routes";
+import {
+  index,
+  layout,
+  route,
+  type RouteConfig,
+} from "@react-router/dev/routes";
 
 export default [
-  index("routes/home.tsx"),
+  route("sign-in", "routes/sign-in.tsx"),
+  route("sign-out", "routes/sign-out.tsx"),
+  layout("routes/signed-in.tsx", [
+    index("routes/home.tsx"),
+    route("profile", "routes/profile.tsx"),
+    route("join", "routes/join.tsx"),
+    route("groups/:groupId", "routes/group.tsx"),
+    route("trips/new", "routes/trip-new.tsx"),
+    route("trips/:tripId", "routes/trip.tsx"),
+  ]),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

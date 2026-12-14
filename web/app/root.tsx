@@ -51,7 +51,7 @@ export function HydrateFallback() {
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const message = isRouteErrorResponse(error)
-    ? `${error.status} ${error.statusText}`
+    ? String(error.data || `Error ${error.status}`)
     : "Please reload the page and try again.";
   return (
     <>
