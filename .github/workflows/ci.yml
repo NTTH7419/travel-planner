@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: [pa2]
+    tags: [pa2, pa3]
 
 permissions:
   contents: read
@@ -57,3 +57,45 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run check:bundle
+
+  # The only way to production: vercel.json turns off Vercel's own deployments
+  # of main, so nothing is published before the checks pass.
+  deploy:
+    name: Deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [lint, format, typecheck, test, build]
+    runs-on: ubuntu-latest
+    concurrency: production
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_CLI: vercel@69.1.0
+      SITE: https://travelplanner-fit.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx --yes "$VERCEL_CLI" pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - run: npx --yes "$VERCEL_CLI" build --prod --token="$VERCEL_TOKEN"
+      - run: npm run check:bundle
+      - run: echo "$GITHUB_SHA" > .vercel/output/static/revision.txt
+      - run: npx --yes "$VERCEL_CLI" deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+      - run: npm run check:deployment -- --url "$SITE" --revision "$GITHUB_SHA"
+      - run: npm run check:bundle -- --url "$SITE"
