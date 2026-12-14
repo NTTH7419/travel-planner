@@ -75,6 +75,17 @@ describe("RunLimits", () => {
     expect(result).toEqual({ ok: true, value: 42 });
   });
 
+  it("runs work on a real clock, which reads fractions of a millisecond", async () => {
+    const limits = new RunLimits(NO_COUNTERS, { now: () => 0.25 });
+    const result = await limits.withinDeadline(() => Promise.resolve(42));
+    expect(result).toEqual({ ok: true, value: 42 });
+    const real = new RunLimits(NO_COUNTERS);
+    expect(await real.withinDeadline(() => Promise.resolve(7))).toEqual({
+      ok: true,
+      value: 7,
+    });
+  });
+
   it("cuts off work still running at the deadline, and aborts it", async () => {
     // 20 ms of the 90 seconds are left.
     const nearlyDone = { ...NO_COUNTERS, activeMs: MAX_ACTIVE_MS - 20 };
