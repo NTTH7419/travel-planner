@@ -41,3 +41,48 @@ Each supplied list replaces the whole list. Check the token, then the JSON,
 then the fields. Unknown fields are ignored. There is no endpoint for reading
 another user's profile. A profile edit affects later runs, not a run that has
 already started.
+
+## 4. Validation and errors
+
+Error types use `https://travel-planner.example/problems/` plus the slug in
+section 3; `internal` (500) covers an unexpected failure. A 401 includes
+`WWW-Authenticate: Bearer`. Only `validation` has `errors`, with one
+`{pointer, detail}` for every invalid field:
+
+| Pointer                | When                                                              |
+| ---------------------- | ----------------------------------------------------------------- |
+| `""`                   | The body is not an object, or has no recognized field.            |
+| `/displayName`         | Not a string, or not 1-100 code points after trimming.            |
+| `/interests`           | Not an array, or more than 20 entries.                            |
+| `/interests/{i}`       | Not a string, wrong length, or equal to an earlier entry.         |
+| `/visitedPlaceIds`     | Not an array, or more than 150 entries.                           |
+| `/visitedPlaceIds/{i}` | Not a place ID in the active release, or equal to an earlier one. |
+
+Text is trimmed and normalized to NFC before it is compared, stored and
+returned. Control character U+0000 and unpaired surrogates are invalid,
+because the database cannot store them. Lists keep the order they were sent in.
+
+## 5. Examples and test data
+
+`PATCH /v1/me` with `{"interests": [" history ", "street food"]}` returns 200:
+
+```json
+{
+  "id": 1,
+  "displayName": "Member 1",
+  "interests": ["history", "street food"],
+  "visitedPlaceIds": ["p001"]
+}
+```
+
+`{"visitedPlaceIds": ["p001", "p001"]}` returns 400 `validation` with the
+pointer `/visitedPlaceIds/1`.
+
+`createApp()` starts with these profiles. The active release is the published
+catalog, as release 1.
+
+| Token    | `id` | `displayName` | `interests`           | `visitedPlaceIds` |
+| -------- | ---- | ------------- | --------------------- | ----------------- |
+| `user-1` | 1    | Member 1      | `["history", "cafe"]` | `["p001"]`        |
+| `user-2` | 2    | Member 2      | `["food"]`            | `[]`              |
+| `user-3` | 3    | Member 3      | `[]`                  | `[]`              |
