@@ -61,6 +61,14 @@ await check(
   { method: "POST", headers: { authorization: "Bearer user-1" } },
   isNotFoundProblem,
 );
+await check(
+  "the PA#2 test tokens do not sign anyone in",
+  "/v1/me",
+  { headers: { authorization: "Bearer user-1" } },
+  (response) =>
+    response.status === 401 &&
+    response.headers.get("www-authenticate") === "Bearer",
+);
 if (values.revision) {
   const expected = values.revision;
   await check(
