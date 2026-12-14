@@ -257,7 +257,10 @@ it("upgrades populated 001 releases in place without losing data, metadata, gran
       "db:migrate first",
     );
     expect(await snapshot(db, true)).toEqual(before);
-    expect(await migrate(db)).toEqual(["002_original_catalog_ids.sql"]);
+    expect(await migrate(db)).toEqual([
+      "002_original_catalog_ids.sql",
+      "003_accounts_groups_trips.sql",
+    ]);
     expect(await snapshot(db, false)).toEqual(before);
     expect(await migrate(db)).toEqual([]);
     expect(

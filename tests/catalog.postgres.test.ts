@@ -69,6 +69,7 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
     expect(await migrate(db)).toEqual([
       "001_catalog.sql",
       "002_original_catalog_ids.sql",
+      "003_accounts_groups_trips.sql",
     ]);
     first = await importCatalog(db, dataDir);
   }, 60_000);
@@ -112,6 +113,7 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
     ).toEqual([
       { name: "001_catalog.sql" },
       { name: "002_original_catalog_ids.sql" },
+      { name: "003_accounts_groups_trips.sql" },
     ]);
   });
 
