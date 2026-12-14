@@ -216,3 +216,14 @@
 - **Found while checking the published scorer:** `eval.mjs` seemed to add `ticket_price_vnd` on top of the menu, against the contract. A scored plan showed the branch never runs on the published data, because the scorer sets the ticket price to 0, so the contract stands. One edge case remains for Product: `isCandidate` refuses a place closed every day, which `eval.mjs` treats as a candidate whose stops are `CLOSED`. No published place is affected.
 - **Caught by the checks:** the first list-of-rules version passed `catalog` in the wrong position; `tsc` refused it before any test ran. A new rain test read the first violation, which was an `empty-day`; the test was fixed, not the rule. Each rule was also mutated once (checking only the start of a stop, reading the travel matrix backwards, using the highest cap, failing at exactly 60%), and its tests and the cross-check failed every time. All mutations were reverted.
 - **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (263 tests in 12 files). No test or validator rule was loosened, and nothing in `data/` was changed. No real model, network or live database was used.
+
+## 2026-12-14 — PA#3 Product: deployment (P1)
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** task P1 of the PA#3 task split, on branch `feat/product-deployment`, after the first Vercel deployment answered `500 FUNCTION_INVOCATION_FAILED` on every path.
+- **Kept:** None recorded yet; the design below still needs the team's review.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation context:** one Vercel project serves the React Router build and sends `/v1` and `/v2` to one function. The function runs a separate `createDeployedApp()` without Save v1 or the fixed tokens; `createApp()` keeps its PA#2 defaults, and both share `createHttpApp()`. CI deploys `main` only after the other jobs pass. `engines.node` became `24.x`, because Vercel reads `>=24` as Node.js 26.
+- **Caught by the checks:** `react-router build web` failed while generating `index.html`, because that step looks for the app in the current folder; the script now runs inside `web/`. A local `vercel build` showed that `/v1/:path*` adds `?path=` to the URL, which would have reached the search filters; the rewrite now uses `/v1/(.*)`.
+- **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (277 tests in 14 files), and so did the build and the bundle check. The function from a local `vercel build` was run on its own and answered with problem details. Nothing has been deployed from this branch yet, so the live site is not verified. No real model was used.
