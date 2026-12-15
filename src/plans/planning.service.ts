@@ -23,6 +23,7 @@ import { pageFrom, type ReadBody } from "../shared/input.js";
 import type { FieldError } from "../shared/problems.js";
 import { ProblemError } from "../shared/problem-error.js";
 import {
+  sameParticipants,
   userIdOf,
   type RunIdentity,
   type TripContext,
@@ -402,8 +403,7 @@ export class PlanningService {
     const same =
       now.tripRevision === identity.tripRevision &&
       now.datasetVersionId === identity.datasetVersionId &&
-      JSON.stringify(now.participants) ===
-        JSON.stringify(identity.participants);
+      sameParticipants(now.participants, identity.participants);
     if (!same) {
       throw new ProblemError(
         "stale-context",

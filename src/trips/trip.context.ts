@@ -83,3 +83,17 @@ export function aliasOf(
   if (!found) throw new Error("User is not part of this run");
   return found.alias;
 }
+
+// The same participants with the same aliases. Compares values, not JSON
+// text: PostgreSQL's jsonb gives keys back in its own order.
+export function sameParticipants(
+  left: readonly ParticipantBinding[],
+  right: readonly ParticipantBinding[],
+): boolean {
+  if (left.length !== right.length) return false;
+  return left.every(
+    (binding, index) =>
+      binding.userId === right[index]!.userId &&
+      binding.alias === right[index]!.alias,
+  );
+}
