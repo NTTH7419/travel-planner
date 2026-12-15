@@ -260,6 +260,7 @@ it("upgrades populated 001 releases in place without losing data, metadata, gran
     expect(await migrate(db)).toEqual([
       "002_original_catalog_ids.sql",
       "003_accounts_groups_trips.sql",
+      "004_planning.sql",
     ]);
     expect(await snapshot(db, false)).toEqual(before);
     expect(await migrate(db)).toEqual([]);
