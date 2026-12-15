@@ -17,6 +17,7 @@
     "agent": "tsx --env-file-if-exists=.env src/agent/cli/main.ts",
     "check:bundle": "tsx scripts/check-bundle.ts",
     "check:deployment": "tsx scripts/check-deployment.ts",
+    "attack": "tsx scripts/attack.ts",
     "db:migrate": "tsx src/database/cli.ts migrate",
     "catalog:check": "tsx src/database/cli.ts check",
     "catalog:import": "tsx src/database/cli.ts import",
