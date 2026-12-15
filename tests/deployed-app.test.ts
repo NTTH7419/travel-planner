@@ -29,6 +29,26 @@ describe("createDeployedApp", () => {
     expect(response.json().type).toBe(`${PROBLEM_TYPE_BASE}not-found`);
   });
 
+  it.each([
+    ["POST", "/v1/trips/1/runs"],
+    ["GET", "/v1/runs/1"],
+    ["GET", "/v1/proposals/1"],
+    ["POST", "/v1/proposals/1/confirm"],
+    ["POST", "/v1/proposals/1/build"],
+    ["POST", "/v2/plans/1/save"],
+    ["GET", "/v2/plans/1"],
+    ["GET", "/v2/plans"],
+    ["GET", "/v2/groups/1/plans"],
+  ] as const)(
+    "serves planning: %s %s asks for a sign-in",
+    async (method, url) => {
+      const response = await createDeployedApp().inject({ method, url });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json().type).toBe(`${PROBLEM_TYPE_BASE}unauthenticated`);
+    },
+  );
+
   it.each(["/v1/unknown", "/v2/unknown"])(
     "answers %s with problem details",
     async (url) => {

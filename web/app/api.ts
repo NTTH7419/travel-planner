@@ -80,6 +80,7 @@ export async function api<T>(
   path: string,
   method = "GET",
   body?: unknown,
+  extraHeaders: Record<string, string> = {},
 ): Promise<T> {
   const token = await accessToken();
   const here = window.location.pathname + window.location.search;
@@ -89,6 +90,7 @@ export async function api<T>(
     method,
     headers: {
       Authorization: `Bearer ${token}`,
+      ...extraHeaders,
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -194,4 +196,70 @@ export interface PlaceFilters {
   districts: string[];
   priceLevels: number[];
   weekdays: Weekday[];
+}
+
+// Planning, from docs/contract/planning.md and save-plan-v2.md.
+
+export interface Warning {
+  code: "repair-limit" | "tool-limit" | "time-limit" | "interrupted";
+  detail: string;
+}
+
+export interface Run {
+  id: number;
+  tripId: number;
+  status: "proposing" | "proposed" | "building" | "finished" | "interrupted";
+  toolCalls: number;
+  repairRounds: number;
+  seconds: number;
+  proposalId: number | null;
+  planId: number | null;
+  warning: Warning | null;
+}
+
+export type Selection = "keep" | "pin" | "remove";
+
+export interface Proposal {
+  id: number;
+  runId: number;
+  tripId: number;
+  status: "proposed" | "confirmed";
+  places: {
+    placeId: string;
+    selection: Selection;
+    scores: { userId: number; score: number; reason: string }[];
+  }[];
+  dayFrame: {
+    date: string;
+    blocks: { start: string; end: string; activity: string }[];
+  }[];
+  warning: Warning | null;
+}
+
+export interface PlanLine {
+  itemId: string;
+  qty: number;
+  forUserIds: number[];
+  priceVnd: number;
+}
+
+export interface PlanStop {
+  placeId: string;
+  startsAt: string;
+  endsAt: string;
+  items: PlanLine[];
+}
+
+export interface Plan {
+  id: number;
+  tripId: number;
+  ownerId: number;
+  proposalId: number;
+  status: "draft" | "saved";
+  revision: number;
+  savedAt: string | null;
+  stops: PlanStop[];
+  memberCosts: { userId: number; costVnd: number }[];
+  totalVnd: number;
+  warning: Warning | null;
 }
