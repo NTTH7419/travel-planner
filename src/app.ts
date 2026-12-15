@@ -3,7 +3,6 @@
 // start clean. The public deployment uses deployed-app.ts instead.
 
 import type { FastifyInstance } from "fastify";
-import { fileURLToPath } from "node:url";
 import { createAgent, type Agent } from "./agent/agent.js";
 import { OfflineModel } from "./agent/offline-model.js";
 import { registerApi } from "./api.js";
@@ -11,9 +10,11 @@ import { seedTokens } from "./auth/auth.tokens.js";
 import { seededTokens } from "./auth/authenticate.js";
 import { seedGroups } from "./groups/group.store.js";
 import { seedLegacyGroups } from "./groups/legacy-group.store.js";
-import { loadCatalogFiles } from "./places/catalog.loader.js";
-import { CatalogStore } from "./places/catalog.store.js";
 import { FilePlaceCatalog } from "./places/place-catalog.store.js";
+import {
+  PUBLISHED_DATA,
+  publishedCatalog,
+} from "./places/published-catalog.js";
 import { seedPlaces } from "./places/place.store.js";
 import { FileReleaseStore } from "./places/release.store.js";
 import type { Plan } from "./plans/plan.model.js";
@@ -26,15 +27,6 @@ import { createHttpApp } from "./shared/http.js";
 import { IdempotencyStore } from "./shared/idempotency.js";
 import { seedTrips } from "./trips/trip.store.js";
 import { fileWeather } from "./weather/weather.file.js";
-
-const PUBLISHED_DATA = fileURLToPath(new URL("../data/", import.meta.url));
-
-// The published catalog, read once and shared: it never changes.
-let catalog: CatalogStore | undefined;
-function publishedCatalog(): CatalogStore {
-  catalog ??= new CatalogStore(loadCatalogFiles(PUBLISHED_DATA));
-  return catalog;
-}
 
 export interface AppOptions {
   // The clock behind every timestamp and expiry. Tests may pass a fixed one.
