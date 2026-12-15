@@ -12,6 +12,7 @@ import {
 } from "./auth/supabase.js";
 import { pooledDatabase, type Database } from "./database/database.js";
 import { PostgresGroupStore } from "./groups/group.postgres.js";
+import { PostgresPlaceCatalog } from "./places/place-catalog.postgres.js";
 import { PostgresReleaseStore } from "./places/release.postgres.js";
 import { PostgresProfileStore } from "./profile/profile.postgres.js";
 import { createHttpApp, type HttpOptions } from "./shared/http.js";
@@ -46,6 +47,7 @@ export function createDeployedApp(
   registerApi(app, {
     authenticate: verifiedTokens(verifyToken, profiles),
     releases: new PostgresReleaseStore(database),
+    places: new PostgresPlaceCatalog(database),
     profiles,
     groups: new PostgresGroupStore(database),
     trips: new PostgresTripStore(database),

@@ -132,3 +132,66 @@ export async function submit<T>(
     throw error;
   }
 }
+
+// Places, from docs/contract/places.md.
+
+export interface DatasetVersion {
+  id: number;
+  label: string;
+  publisherVersion: string | null;
+  checkedAt: string;
+}
+
+export interface Photo {
+  url: string;
+  attribution: string;
+  license: string;
+}
+
+export interface PlaceSummary {
+  id: string;
+  name: string;
+  nameEn: string | null;
+  category: string;
+  categoryVi: string;
+  district: string;
+  address: string;
+  lat: number;
+  lon: number;
+  coordPrecision: "poi" | "street";
+  indoorOutdoor: "indoor" | "outdoor";
+  ticketPriceVnd: number;
+  priceLevel: number;
+  typicalDurationMin: number;
+  menuItemCount: number;
+  thumbnail: Photo | null;
+}
+
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+export interface PlaceDetail extends PlaceSummary {
+  datasetVersion: DatasetVersion;
+  description: string;
+  openingHours: Record<Weekday, [string, string][]>;
+  openingHoursNote: string | null;
+  interests: string[];
+  sources: { url: string; covers: string[] }[];
+  photos: Photo[];
+  menu: { itemId: string; name: string; kind: string; priceVnd: number }[];
+}
+
+export interface PlacePage {
+  items: PlaceSummary[];
+  page: number;
+  pageSize: number;
+  total: number;
+  datasetVersion: DatasetVersion;
+}
+
+export interface PlaceFilters {
+  datasetVersion: DatasetVersion;
+  categories: { value: string; label: string }[];
+  districts: string[];
+  priceLevels: number[];
+  weekdays: Weekday[];
+}

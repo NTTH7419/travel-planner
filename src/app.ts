@@ -8,6 +8,7 @@ import { seedTokens } from "./auth/auth.tokens.js";
 import { seededTokens } from "./auth/authenticate.js";
 import { seedGroups } from "./groups/group.store.js";
 import { seedLegacyGroups } from "./groups/legacy-group.store.js";
+import { FilePlaceCatalog } from "./places/place-catalog.store.js";
 import { seedPlaces } from "./places/place.store.js";
 import { FileReleaseStore } from "./places/release.store.js";
 import type { Plan } from "./plans/plan.model.js";
@@ -32,6 +33,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
   registerApi(app, {
     authenticate: seededTokens(seedTokens()),
     releases: new FileReleaseStore(),
+    places: new FilePlaceCatalog(),
     profiles,
     groups: seedGroups((userId) => profiles.nameOf(userId)),
     trips: seedTrips(),

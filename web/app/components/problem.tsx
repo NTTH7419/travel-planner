@@ -29,6 +29,14 @@ const NAMES: Record<string, string> = {
   startTime: "Start time",
   endTime: "End time",
   startPlaceId: "Starting point",
+  q: "Name",
+  category: "Type",
+  district: "District",
+  priceLevel: "Price level",
+  openWeekday: "Day",
+  openFrom: "From",
+  openTo: "To",
+  page: "Page",
 };
 
 // "/days/1/endTime" becomes "Day 2: End time".
