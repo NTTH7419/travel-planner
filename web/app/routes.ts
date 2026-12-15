@@ -17,6 +17,7 @@ export default [
     route("groups/:groupId", "routes/group.tsx"),
     route("trips/new", "routes/trip-new.tsx"),
     route("trips/:tripId", "routes/trip.tsx"),
+    route("proposals/:proposalId", "routes/proposal.tsx"),
   ]),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

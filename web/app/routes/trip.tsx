@@ -1,6 +1,14 @@
-import { Link } from "react-router";
+import { Form, Link, redirect } from "react-router";
 import places from "virtual:place-names";
-import { api, load, submit, type Profile, type Trip } from "../api";
+import {
+  api,
+  load,
+  submit,
+  type Profile,
+  type Proposal,
+  type Trip,
+} from "../api";
+import { Problem } from "../components/problem";
 import { tripBody, TripForm } from "../components/trip-form";
 import { dates, money } from "../format";
 import type { Route } from "./+types/trip";
@@ -17,8 +25,20 @@ export async function clientAction({
   request,
   params,
 }: Route.ClientActionArgs) {
-  const body = tripBody(await request.formData());
-  return submit(() => api<Trip>(`/v1/trips/${params.tripId}`, "PATCH", body));
+  const form = await request.formData();
+  if (form.get("intent") === "plan") {
+    // The request stays open while the agent proposes places.
+    const started = await submit(() =>
+      api<{ proposal: Proposal }>(`/v1/trips/${params.tripId}/runs`, "POST"),
+    );
+    if (started.ok) return redirect(`/proposals/${started.value.proposal.id}`);
+    return { ...started, intent: "plan" as const };
+  }
+  const body = tripBody(form);
+  const saved = await submit(() =>
+    api<Trip>(`/v1/trips/${params.tripId}`, "PATCH", body),
+  );
+  return { ...saved, intent: "edit" as const };
 }
 
 export default function TripPage({
@@ -48,6 +68,22 @@ export default function TripPage({
           </li>
         ))}
       </ul>
+      <section>
+        <h2>Plan with the agent</h2>
+        <p>
+          The agent proposes 8 to 12 places. You choose which to keep, then
+          review the schedule. Nothing reaches the group until you press Save.
+        </p>
+        <Form method="post">
+          <input type="hidden" name="intent" value="plan" />
+          <button type="submit" className="primary">
+            Propose places
+          </button>
+        </Form>
+        {actionData?.intent === "plan" && actionData.ok === false && (
+          <Problem problem={actionData.problem} />
+        )}
+      </section>
       {trip.ownerId === me.id && (
         <section>
           <h2>Edit the trip</h2>
@@ -55,10 +91,16 @@ export default function TripPage({
             key={trip.id}
             mode={trip.budget.mode}
             trip={trip}
-            problem={actionData?.ok === false ? actionData.problem : undefined}
+            problem={
+              actionData?.intent === "edit" && actionData.ok === false
+                ? actionData.problem
+                : undefined
+            }
             action="Save trip"
           />
-          {actionData?.ok && <p role="status">Trip saved.</p>}
+          {actionData?.intent === "edit" && actionData.ok && (
+            <p role="status">Trip saved.</p>
+          )}
         </section>
       )}
     </>
