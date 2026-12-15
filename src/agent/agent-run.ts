@@ -34,12 +34,12 @@ export type Step<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly warning: PlanWarning };
 
-const TAKEN_OVER: PlanWarning = {
+export const TAKEN_OVER: PlanWarning = {
   code: "interrupted",
   detail: "The run was taken over or cancelled.",
 };
 
-const NO_USABLE_ANSWER: PlanWarning = {
+export const NO_USABLE_ANSWER: PlanWarning = {
   code: "interrupted",
   detail: `The model gave no usable answer in ${MODEL_ATTEMPTS} attempts.`,
 };
@@ -47,6 +47,8 @@ const NO_USABLE_ANSWER: PlanWarning = {
 export class AgentRun {
   private readonly limits: RunLimits;
   private readonly tools: LimitedToolBox;
+  // Calls made in earlier phases: build's first call follows propose's last.
+  private readonly earlierCalls: number;
 
   constructor(
     context: TripContext,
@@ -59,10 +61,16 @@ export class AgentRun {
     const session = { context, catalog, forecast };
     const tools = toolBox(session);
     this.tools = new LimitedToolBox(tools, this.limits);
+    this.earlierCalls = start.toolCalls;
   }
 
   counters(): RunCounters {
     return this.limits.counters();
+  }
+
+  // Counts a repair round about to start, or returns the limit that stops it.
+  startRepair(): PlanWarning | null {
+    return this.limits.startRepair();
   }
 
   stopped(warning: PlanWarning): AgentStopped {
@@ -76,8 +84,9 @@ export class AgentRun {
     const called = await this.tools.call(call);
     if (!called.ok) return called;
     const line = this.tools.log.at(-1)!;
-    const payload = { ...line, result: called.result };
-    const kept = await this.log("tool-call", payload);
+    const seq = this.earlierCalls + line.seq;
+    const payload = { ...line, seq, result: called.result };
+    const kept = await this.note("tool-call", payload);
     if (!kept) return { ok: false, warning: TAKEN_OVER };
     return { ok: true, value: called.result };
   }
@@ -99,7 +108,7 @@ export class AgentRun {
       const parsed = parseAnswer(schema, text);
       if (parsed.ok) return { ok: true, value: parsed.value };
       problem = parsed.error;
-      const kept = await this.log("answer-refused", { attempt, problem });
+      const kept = await this.note("answer-refused", { attempt, problem });
       if (!kept) return { ok: false, warning: TAKEN_OVER };
     }
     return { ok: false, warning: NO_USABLE_ANSWER };
@@ -123,13 +132,15 @@ export class AgentRun {
       userPrompt: request.userPrompt,
       answer: answerText(answer),
     };
-    const kept = await this.log("model-call", payload);
+    const kept = await this.note("model-call", payload);
     if (!kept) return { ok: false, warning: TAKEN_OVER };
     if (typeof answer !== "string") return { ok: true, value: null };
     return { ok: true, value: answer };
   }
 
-  private log(type: string, payload: unknown): Promise<boolean> {
+  // Writes an event to the run log, such as a fallback the code took. False
+  // means the run was taken over and must stop.
+  note(type: string, payload: unknown): Promise<boolean> {
     const counters = this.counters();
     const event = { type, activeMs: counters.activeMs, payload };
     return this.record(counters, event);

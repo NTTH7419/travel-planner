@@ -15,6 +15,7 @@ import type { WeatherSource } from "../weather/weather.model.js";
 import { AgentRun } from "./agent-run.js";
 import { monotonicClock, NO_COUNTERS, type Clock } from "./limits.js";
 import type { ModelClient } from "./model.js";
+import { build } from "./build.js";
 import { propose } from "./propose.js";
 
 // Called for every event of a run, as it happens. False means the run was
@@ -66,20 +67,30 @@ export interface AgentDependencies {
   readonly clock?: Clock; // monotonicClock unless a test passes a fake
 }
 
-// The weather is loaded before the first step; when it cannot be, the run
-// cannot start, and the caller answers weather-unavailable. Build is still
-// a placeholder until its own commit.
+// Each phase loads the weather before its first step; when it cannot be
+// loaded, the phase cannot start, and the caller answers
+// weather-unavailable. Build starts from the counters propose ended with,
+// so the time the user spent confirming is never counted.
 export function createAgent(dependencies: AgentDependencies): Agent {
   const { catalog, weather, model } = dependencies;
   const clock = dependencies.clock ?? monotonicClock;
+  const forecastFor = (context: TripContext) => {
+    const dates = context.days.map(({ date }) => date);
+    return weather.load(context.asOf, dates);
+  };
   return {
     async propose(context, record) {
-      const dates = context.days.map(({ date }) => date);
-      const forecast = await weather.load(context.asOf, dates);
+      const forecast = await forecastFor(context);
       const phase = { catalog, forecast, model, clock };
       const run = new AgentRun(context, NO_COUNTERS, phase, record);
       return propose(context, catalog, run);
     },
-    build: () => Promise.reject(new Error("build is not implemented yet")),
+    async build(context, proposal, counters, record) {
+      const forecast = await forecastFor(context);
+      const phase = { catalog, forecast, model, clock };
+      const run = new AgentRun(context, counters, phase, record);
+      const input = { context, proposal, catalog, forecast };
+      return build(input, run);
+    },
   };
 }
