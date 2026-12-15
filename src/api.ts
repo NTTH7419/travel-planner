@@ -2,14 +2,19 @@
 // ones and createDeployedApp() passes PostgreSQL.
 
 import type { FastifyInstance } from "fastify";
+import type { Agent } from "./agent/agent.js";
 import type { Authenticate } from "./auth/authenticate.js";
 import { groupRoutes } from "./groups/group.routes.js";
 import { GroupService } from "./groups/group.service.js";
 import type { GroupStore } from "./groups/group.store.js";
+import type { CatalogStore } from "./places/catalog.store.js";
 import type { PlaceCatalogStore } from "./places/place-catalog.store.js";
 import { placeRoutes } from "./places/place.routes.js";
 import { PlaceService } from "./places/place.service.js";
 import type { ReleaseStore } from "./places/release.store.js";
+import { planningRoutes } from "./plans/planning.routes.js";
+import { PlanningService } from "./plans/planning.service.js";
+import type { PlanningStore } from "./plans/planning.store.js";
 import { profileRoutes } from "./profile/profile.routes.js";
 import { ProfileService } from "./profile/profile.service.js";
 import type { ProfileStore } from "./profile/profile.store.js";
@@ -26,6 +31,15 @@ export interface ApiDeps {
   trips: TripStore;
   now: () => Date;
   publicOrigin: string;
+  // Runs, proposals and PA#3 plans. Left out, the routes are not registered.
+  planning?: PlanningDeps;
+}
+
+export interface PlanningDeps {
+  store: PlanningStore;
+  agent: Agent;
+  catalog: CatalogStore; // the trip's pinned release, for line prices
+  runsPerDay: number;
 }
 
 export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
@@ -46,9 +60,22 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     authenticate,
     service: new PlaceService(deps.places),
   });
-  app.register(tripRoutes, {
-    prefix,
-    authenticate,
-    service: new TripService(deps),
-  });
+  const tripService = new TripService(deps);
+  app.register(tripRoutes, { prefix, authenticate, service: tripService });
+
+  if (deps.planning) {
+    const { store, agent, catalog, runsPerDay } = deps.planning;
+    app.register(planningRoutes, {
+      authenticate,
+      service: new PlanningService({
+        planning: store,
+        agent,
+        catalog,
+        tripService,
+        trips: deps.trips,
+        groups: deps.groups,
+        runsPerDay,
+      }),
+    });
+  }
 }
