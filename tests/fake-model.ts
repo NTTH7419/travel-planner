@@ -3,9 +3,11 @@
 
 import type { ModelClient, ModelRequest } from "../src/agent/model.js";
 
-// One scripted answer: text to return, an error to throw, or "hang" to wait
+// One scripted answer: text to return, text made from the request (to
+// answer with the places it was sent), an error to throw, or "hang" to wait
 // until the deadline aborts the call.
-export type FakeAnswer = string | Error | "hang";
+export type FakeAnswer =
+  string | ((request: ModelRequest) => string) | Error | "hang";
 
 export class FakeModel implements ModelClient {
   readonly name = "fake-model";
@@ -24,6 +26,7 @@ export class FakeModel implements ModelClient {
     }
     if (answer instanceof Error) return Promise.reject(answer);
     if (answer === "hang") return untilAborted(signal);
+    if (typeof answer === "function") return Promise.resolve(answer(request));
     return Promise.resolve(answer);
   }
 }
