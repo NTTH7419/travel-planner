@@ -1,0 +1,164 @@
+// One phase of a run, propose or build, with everything it shares: the
+// limits, the tools, the model and the run log. Every tool call and every
+// model answer goes through here, so each one is counted, timed and written
+// to the run log as it happens. See docs/contract/eval.md, section 7.
+
+import type { z } from "zod";
+import type { CatalogStore } from "../places/catalog.store.js";
+import type { PlanWarning, RunCounters } from "../plans/planning.model.js";
+import type { TripContext } from "../trips/trip.context.js";
+import type { WeatherForecast } from "../weather/weather.model.js";
+import type { AgentStopped, RecordEvent } from "./agent.js";
+import { parseAnswer } from "./answers.js";
+import {
+  LimitedToolBox,
+  type ToolCall,
+  type ToolResult,
+} from "./limited-toolbox.js";
+import { RunLimits, type Clock } from "./limits.js";
+import type { ModelClient, ModelRequest } from "./model.js";
+import { toolBox } from "./tools/toolbox.js";
+
+// A model that gives a bad answer is asked once more, with what was wrong.
+export const MODEL_ATTEMPTS = 2;
+
+export interface PhaseDependencies {
+  readonly catalog: CatalogStore;
+  readonly forecast: WeatherForecast;
+  readonly model: ModelClient;
+  readonly clock: Clock;
+}
+
+// What a step gets back: its value, or the warning that ends the run.
+export type Step<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly warning: PlanWarning };
+
+const TAKEN_OVER: PlanWarning = {
+  code: "interrupted",
+  detail: "The run was taken over or cancelled.",
+};
+
+const NO_USABLE_ANSWER: PlanWarning = {
+  code: "interrupted",
+  detail: `The model gave no usable answer in ${MODEL_ATTEMPTS} attempts.`,
+};
+
+export class AgentRun {
+  private readonly limits: RunLimits;
+  private readonly tools: LimitedToolBox;
+
+  constructor(
+    context: TripContext,
+    start: RunCounters,
+    private readonly dependencies: PhaseDependencies,
+    private readonly record: RecordEvent,
+  ) {
+    const { catalog, forecast, clock } = dependencies;
+    this.limits = new RunLimits(start, clock);
+    const session = { context, catalog, forecast };
+    const tools = toolBox(session);
+    this.tools = new LimitedToolBox(tools, this.limits);
+  }
+
+  counters(): RunCounters {
+    return this.limits.counters();
+  }
+
+  stopped(warning: PlanWarning): AgentStopped {
+    const counters = this.counters();
+    return { ok: false, counters, warning };
+  }
+
+  // A tool call, made by code in the fallback order. It is counted and
+  // logged exactly like a call the model would make.
+  async callTool(call: ToolCall): Promise<Step<ToolResult>> {
+    const called = await this.tools.call(call);
+    if (!called.ok) return called;
+    const line = this.tools.log.at(-1)!;
+    const payload = { ...line, result: called.result };
+    const kept = await this.log("tool-call", payload);
+    if (!kept) return { ok: false, warning: TAKEN_OVER };
+    return { ok: true, value: called.result };
+  }
+
+  // Asks the model for a JSON answer and checks it with the schema. A bad
+  // answer is retried once with what was wrong; a failed call, such as a
+  // rate limit, is retried as it was.
+  async askModel<Schema extends z.ZodType>(
+    request: ModelRequest,
+    schema: Schema,
+  ): Promise<Step<z.output<Schema>>> {
+    let problem: string | null = null;
+    for (let attempt = 1; attempt <= MODEL_ATTEMPTS; attempt += 1) {
+      const asked = withProblem(request, problem);
+      const answered = await this.answerOf(asked, attempt);
+      if (!answered.ok) return answered;
+      const text = answered.value;
+      if (text === null) continue; // the same request again
+      const parsed = parseAnswer(schema, text);
+      if (parsed.ok) return { ok: true, value: parsed.value };
+      problem = parsed.error;
+      const kept = await this.log("answer-refused", { attempt, problem });
+      if (!kept) return { ok: false, warning: TAKEN_OVER };
+    }
+    return { ok: false, warning: NO_USABLE_ANSWER };
+  }
+
+  // The model's raw text, or null when the call itself failed. Each prompt
+  // and answer is logged; they hold places, aliases and interests only.
+  private async answerOf(
+    request: ModelRequest,
+    attempt: number,
+  ): Promise<Step<string | null>> {
+    const { model } = this.dependencies;
+    const timed = await this.limits.withinDeadline((signal) =>
+      model.complete(request, signal).catch(failedCall),
+    );
+    if (!timed.ok) return timed;
+    const answer = timed.value;
+    const payload = {
+      model: model.name,
+      attempt,
+      userPrompt: request.userPrompt,
+      answer: answerText(answer),
+    };
+    const kept = await this.log("model-call", payload);
+    if (!kept) return { ok: false, warning: TAKEN_OVER };
+    if (typeof answer !== "string") return { ok: true, value: null };
+    return { ok: true, value: answer };
+  }
+
+  private log(type: string, payload: unknown): Promise<boolean> {
+    const counters = this.counters();
+    const event = { type, activeMs: counters.activeMs, payload };
+    return this.record(counters, event);
+  }
+}
+
+// A failed call, such as a rate limit, is kept as its message only: an
+// error object can carry request headers, and so the key.
+interface FailedCall {
+  readonly failed: string;
+}
+
+function failedCall(error: unknown): FailedCall {
+  if (error instanceof Error) return { failed: error.message };
+  return { failed: "unknown error" };
+}
+
+function answerText(answer: string | FailedCall): string {
+  if (typeof answer === "string") return answer;
+  return `call failed: ${answer.failed}`;
+}
+
+// The second attempt tells the model what was wrong with the first.
+function withProblem(
+  request: ModelRequest,
+  problem: string | null,
+): ModelRequest {
+  if (problem === null) return request;
+  const note = `Your previous answer was refused: ${problem}\nAnswer again, following the rules.`;
+  const userPrompt = `${request.userPrompt}\n\n${note}`;
+  return { ...request, userPrompt };
+}

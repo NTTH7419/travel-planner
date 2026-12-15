@@ -12,6 +12,10 @@ import type {
 import type { RunEvent } from "../plans/planning.store.js";
 import type { TripContext } from "../trips/trip.context.js";
 import type { WeatherSource } from "../weather/weather.model.js";
+import { AgentRun } from "./agent-run.js";
+import { monotonicClock, NO_COUNTERS, type Clock } from "./limits.js";
+import type { ModelClient } from "./model.js";
+import { propose } from "./propose.js";
 
 // Called for every event of a run, as it happens. False means the run was
 // taken over or cancelled: the agent must stop and its result is discarded.
@@ -58,13 +62,24 @@ export interface Agent {
 export interface AgentDependencies {
   readonly catalog: CatalogStore;
   readonly weather: WeatherSource;
-  // E4 and E6 add the model client and the clock.
+  readonly model: ModelClient;
+  readonly clock?: Clock; // monotonicClock unless a test passes a fake
 }
 
-// Placeholder until E6. Use fakeAgent from agent.fake.ts to build screens.
+// The weather is loaded before the first step; when it cannot be, the run
+// cannot start, and the caller answers weather-unavailable. Build is still
+// a placeholder until its own commit.
 export function createAgent(dependencies: AgentDependencies): Agent {
-  void dependencies;
-  const missing = () =>
-    Promise.reject(new Error("The agent is not implemented yet"));
-  return { propose: missing, build: missing };
+  const { catalog, weather, model } = dependencies;
+  const clock = dependencies.clock ?? monotonicClock;
+  return {
+    async propose(context, record) {
+      const dates = context.days.map(({ date }) => date);
+      const forecast = await weather.load(context.asOf, dates);
+      const phase = { catalog, forecast, model, clock };
+      const run = new AgentRun(context, NO_COUNTERS, phase, record);
+      return propose(context, catalog, run);
+    },
+    build: () => Promise.reject(new Error("build is not implemented yet")),
+  };
 }
