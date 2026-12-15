@@ -226,6 +226,65 @@ guard for `main`.
 
 ## Model spending cap
 
-Not set yet: the team has not chosen a model provider, and PA#2 makes no model
-call, so no model API key exists. When the key is created, record here the
-provider, the model, and the spending cap set in the provider's dashboard.
+- **Model:** `gemini-3.5-flash-lite` through the Gemini API's
+  OpenAI-compatible endpoint. The server reads `MODEL_BASE_URL`, `MODEL_NAME`
+  and `MODEL_API_KEY` from its environment ([.env.example](.env.example) lists
+  them, with no values). The key is never sent to the browser.
+- **Spending cap:** the key is on the Gemini free tier, and its Google Cloud
+  project has no billing account linked, so it cannot be charged: the cap is
+  0 VND. When the free quota runs out, the provider answers `429` and the run
+  stops; it never becomes a bill.
+
+### What one plan costs
+
+The agent makes 2 model calls per plan: one to score the places, one to order
+them. A refused answer is asked again once. The dev run
+([runs/2026-12-15](runs/2026-12-15/)) made 30 calls for 12 plans: 12 scoring
+calls, 6 scoring retries and 12 ordering calls.
+
+**Measured.** On 2026-12-15 the Google AI Studio usage page for the key's
+project showed 36,835 input tokens, 17,867 output tokens and 37 requests over
+the last 28 days. That is the 30 dev-run calls plus the earlier smoke run and
+two refused calls, so dividing it all by the 12 dev plans gives an upper
+bound:
+
+|     | Tokens (28 days) | Per plan (÷ 12) |
+| --- | ---------------: | --------------: |
+| In  |           36,835 |         ≈ 3,070 |
+| Out |           17,867 |         ≈ 1,490 |
+
+- **On our free tier:** 0 VND per plan.
+- **At the paid price** ($0.30 per 1M input tokens, $2.50 per 1M output
+  tokens): 3,070 × $0.30 / 1M + 1,490 × $2.50 / 1M = $0.00092 + $0.00373 ≈
+  **$0.0046 per plan**, about 120 VND at 26,000 VND per dollar.
+
+**Cross-check from the run log.** The prompts sent were 124,613 characters
+(91,157 of user prompts, plus 18 × 1,216 + 12 × 964 = 33,456 of system
+prompts) and the answers 53,637 characters. At 4 characters a token that is
+about 31,200 tokens in and 13,400 out, a little below the measured counts:
+Vietnamese place names split into more tokens.
+
+### Run the agent on a requests file
+
+```sh
+npm run agent -- --data data \
+  --requests data/travel-eval/dev-set/requests.jsonl --out runs/<date>
+node data/travel-eval/eval.mjs --data data \
+  --requests data/travel-eval/dev-set/requests.jsonl --plans runs/<date>/plans.jsonl \
+  --tools runs/<date>/tool-log.jsonl --json runs/<date>/eval.json
+```
+
+The command writes `plans.jsonl`, `tool-log.jsonl` and `run-log.jsonl` and
+waits `--pause-ms` (default 4000) between requests to stay under the free
+tier's rate limit. The 2026-12-15 dev run passes `eval.mjs`: 12 of 12 plans,
+0 violations, 61 of 61 tool calls well formed, p90 7.6 s, at most 8 tool
+calls.
+
+### Known limits
+
+- Ticket conditions written into item names (student, child, weekday, group
+  size) are not read. Every member pays the cheapest item that is not a
+  service such as parking.
+- Code picks the cheapest dish and the model often ranks free places high, so
+  plans lean cheap: 5 of the 12 dev plans cost 0 VND per person. `eval.mjs`
+  checks that a plan is valid, not that it is good.

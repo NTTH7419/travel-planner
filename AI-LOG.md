@@ -227,6 +227,7 @@
 - **Implementation context:** one Vercel project serves the React Router build and sends `/v1` and `/v2` to one function. The function runs a separate `createDeployedApp()` without Save v1 or the fixed tokens; `createApp()` keeps its PA#2 defaults, and both share `createHttpApp()`. CI deploys `main` only after the other jobs pass. `engines.node` became `24.x`, because Vercel reads `>=24` as Node.js 26.
 - **Caught by the checks:** `react-router build web` failed while generating `index.html`, because that step looks for the app in the current folder; the script now runs inside `web/`. A local `vercel build` showed that `/v1/:path*` adds `?path=` to the URL, which would have reached the search filters; the rewrite now uses `/v1/(.*)`. Against the PR preview, `check:bundle` followed a redirect to Vercel's sign-in page and read that page's scripts instead of ours; both scripts now fail on a redirect.
 - **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (278 tests in 14 files), and so did the build and the bundle check. The function from a local `vercel build` was run on its own and answered with problem details. The PR preview was built, but it sits behind Vercel's sign-in, so neither it nor the live site is verified yet. No real model was used.
+
 ## 2026-12-13 — PA#3 Engine: weather and agent limits (E3, E4)
 
 - **Tool:** Claude Code (Claude Opus 5.5).
@@ -272,6 +273,7 @@
 - **Rejected:** adding more rules to `AGENTS.md`, and fixing the other findings now. The user judged them not serious.
 - **Findings left open:** interests are free text, so a member could type an email address there and it would reach the model; `Build` runs in CI but is not a required check on `main`; the model and its spending cap are not chosen yet.
 - **Verification:** `AGENTS.md` already holds all seven mistakes the PA#3 rubric asks for in the never list. The four files taken from the product owners' `data/` folder have the same Git blob IDs as the published ones, and `eval.mjs --check-data` printed `PASS`. No code changed.
+
 ## 2026-12-15 — PA#3 Engine: the seven tools (E5)
 
 - **Tool:** Claude Code (Claude Opus 5.5).
@@ -294,3 +296,42 @@
 - **Caught before commit:** the first prompts named Hanoi; the data is Ho Chi Minh City. Printing a greedy plan showed motorbike parking as the cheapest item at a pho shop. A test helper removed its temporary folder before the async run had finished.
 - **Caught by the real run:** a smoke run on d01 failed with `400 unexpected model name format`, from a doubled `MODEL_NAME=` in `.env`. In the full dev run, 6 of the 24 first answers were refused by the schema (place ids the search never returned, fewer than 8 places, no day frame), and each retry was accepted.
 - **Verification:** a test runs the 12 dev requests through the command with a fake model, and the published `eval.mjs` gives PASS. With `gemini-3.5-flash-lite` on the free tier, the dev run also gives PASS: 0 violations, 61 of 61 tool calls well formed, p90 7.6 s, at most 8 tool calls. `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed (554 tests in 41 files). No test calls a real model or the network.
+
+## 2026-12-15 — PA#3 Engine: the model, the cost of one plan and the dev run (E7)
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** on branch `feat/engine-eval-run`, commit the first real dev
+  run, then name the model, the spending cap and the cost of one plan in the
+  README, with the arithmetic.
+- **Model and cap:** `gemini-3.5-flash-lite` on the Gemini free tier. The
+  Google Cloud project has no billing account linked, so the cap is 0 VND; an
+  exhausted quota answers `429`.
+- **Cost of one plan:** the run log of [runs/2026-12-15](runs/2026-12-15/)
+  has 30 model calls for 12 plans (12 scoring, 6 scoring retries, 12
+  ordering). The Google AI Studio usage page showed 36,835 input and 17,867
+  output tokens over 37 requests in 28 days, which includes the smoke run and
+  two refused calls; divided by the 12 dev plans, that is an upper bound of
+  about 3,070 tokens in and 1,490 out per plan. On the free tier that is
+  0 VND. At the paid price of $0.30 and $2.50 per 1M input and output tokens:
+  3,070 × 0.30 / 1M + 1,490 × 2.50 / 1M ≈ $0.0046, about 120 VND. The run
+  log's 124,613 characters in and 53,637 out give about 31,200 and 13,400
+  tokens at 4 characters a token, a little below the measured counts.
+- **Changed:** the user replaced the assistant's character-based token
+  estimate with the measured counts from the provider's usage page.
+- **Observed:** the rate-limit page showed a peak of 17 requests a minute
+  against the free tier's 15, because the 4-second pause is between requests
+  and one request makes 2 or 3 calls in a row. No `429` reached the run.
+- **Kept:** the user accepted the assistant's proposals to commit the run
+  folder as evidence, with the agent's and `eval.mjs`'s output and exit codes;
+  to state the known limits in the README (ticket conditions are not read;
+  plans lean cheap, as 5 of the 12 dev plans cost 0 VND per person); and to
+  keep the heading `Model spending cap`, which the PA#2 self-assessment links
+  to.
+- **Rejected:** buying API credits for the course (recorded in the E6 entry).
+- **Caught before commit:** the first README draft passed `--tool-log` to
+  `eval.mjs`; the contract's flag is `--tools`. System prompts are not in the
+  run log, so their size was counted from the prompt constants instead of
+  being left out of the input total.
+- **Verification:** `eval.mjs` on the run gives PASS: 12 of 12 plans, 0
+  violations, 61 of 61 tool calls well formed, p90 7.6 s, slowest 8.0 s, at
+  most 8 tool calls. The run log has no email address and no key.
