@@ -85,7 +85,9 @@ export class RunLimits {
   ): Promise<Timed<T>> {
     const late = this.timeLimit();
     if (late) return { ok: false, warning: late };
-    const signal = AbortSignal.timeout(this.remainingMs());
+    // A real clock gives fractions of a millisecond, which a timer refuses.
+    // Rounding down aborts a moment early, never after the 90 seconds.
+    const signal = AbortSignal.timeout(Math.floor(this.remainingMs()));
     const deadline = deadlineOf(signal);
     const value = await Promise.race([work(signal), deadline]);
     if (signal.aborted) return { ok: false, warning: timeLimit() };

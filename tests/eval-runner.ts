@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { ToolCall } from "../src/agent/limited-toolbox.js";
 import type { TripContext } from "../src/trips/trip.context.js";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
@@ -80,17 +81,80 @@ const toPlanLine = ({ request, stops, perPersonCost }: EvalCase) => ({
   seconds: 1,
 });
 
+export interface EvalToolProblem {
+  readonly call: number | null; // seq of the call
+  readonly message: string;
+}
+
+// The request every tool call below belongs to: a group of m1 and m2, the
+// same members as the session in tool-session.ts.
+const toolRequest = {
+  id: "t01",
+  asOf: "2026-12-14",
+  dates: ["2026-12-15"],
+  hours: { from: "08:00", to: "20:00" },
+  startingPoint: "p014",
+  budget: {
+    kind: "group",
+    total: 500000,
+    members: [{ id: "m1" }, { id: "m2" }],
+  },
+  interests: { m1: [], m2: [] },
+};
+
+// The calls eval.mjs counts as having the wrong structure. Each call is one
+// line of tool-log.jsonl, with seq from 1 in the order given.
+export function toolProblemsWithEval(
+  calls: readonly ToolCall[],
+): EvalToolProblem[] {
+  return withTempDir((dir) => {
+    const requests = join(dir, "requests.jsonl");
+    const plans = join(dir, "plans.jsonl");
+    const tools = join(dir, "tool-log.jsonl");
+    const report = join(dir, "report.json");
+    writeJsonl(requests, [toolRequest]);
+    writeJsonl(plans, [emptyPlan(calls.length)]);
+    writeJsonl(tools, calls.map(toToolLine));
+    runEval({ data: publishedData, requests, plans, tools, report });
+    return readToolProblems(report);
+  });
+}
+
+const emptyPlan = (toolCalls: number) => ({
+  requestId: toolRequest.id,
+  stops: [],
+  perPersonCost: { m1: 0, m2: 0 },
+  toolCalls,
+  seconds: 1,
+});
+
+const toToolLine = ({ tool, args }: ToolCall, index: number) => ({
+  requestId: toolRequest.id,
+  seq: index + 1,
+  tool,
+  args,
+});
+
+function readToolProblems(report: string): EvalToolProblem[] {
+  const parsed = JSON.parse(readFileSync(report, "utf8")) as {
+    toolProblems: EvalToolProblem[];
+  };
+  return parsed.toolProblems;
+}
+
 interface EvalFiles {
   readonly data: string;
   readonly requests: string;
   readonly plans: string;
+  readonly tools?: string; // tool-log.jsonl, when the check needs one
   readonly report: string; // where eval.mjs writes its JSON report
 }
 
-function runEval({ data, requests, plans, report }: EvalFiles): void {
+function runEval({ data, requests, plans, tools, report }: EvalFiles): void {
+  const toolArgs = tools === undefined ? [] : ["--tools", tools];
   const args = [
     ...["--data", data, "--requests", requests],
-    ...["--plans", plans, "--json", report],
+    ...["--plans", plans, ...toolArgs, "--json", report],
   ];
   const run = spawnSync(process.execPath, [evalScript, ...args], {
     encoding: "utf8",
