@@ -84,17 +84,19 @@ function choicesOf(proposal: Json, pick: (index: number) => string) {
   }));
 }
 
-// Pins the last proposed place and removes the first.
-function pinLastRemoveFirst(proposal: Json) {
-  const last = proposal.places.length - 1;
+// Pins the second-lowest place, which a day rarely reaches without a pin,
+// and removes the best one. Not the lowest: with the offline agent that is
+// a show open only for its own visit length, which no schedule can hold.
+function pinLowRemoveFirst(proposal: Json) {
+  const low = proposal.places.length - 2;
   return choicesOf(proposal, (index) =>
-    index === last ? "pin" : index === 0 ? "remove" : "keep",
+    index === low ? "pin" : index === 0 ? "remove" : "keep",
   );
 }
 
 async function confirmed(token = OWNER) {
   const { run, proposal } = await startRun(token);
-  const choices = pinLastRemoveFirst(proposal);
+  const choices = pinLowRemoveFirst(proposal);
   const url = `/v1/proposals/${proposal.id}/confirm`;
   expectJson(await call(token, "POST", url, { choices }), 200);
   return { run, proposal, choices };
@@ -147,17 +149,21 @@ const TIME_LIMIT = {
   detail: "The agent ran out of time, so this is its best draft so far.",
 } as const;
 
-function fakeAgent(overrides: Partial<Agent> = {}): Agent & { builds: number } {
+function fakeAgent(
+  overrides: Partial<Agent> = {},
+): Agent & { builds: number; built: ProposalContent[] } {
   const agent = {
     builds: 0,
+    built: [] as ProposalContent[],
     propose: () =>
       Promise.resolve({
         ok: true as const,
         counters: COUNTERS,
         content: PROPOSAL,
       }),
-    build: () => {
+    build: (_context: unknown, proposal: ProposalContent) => {
       agent.builds += 1;
+      agent.built.push(proposal);
       return Promise.resolve({
         ok: true as const,
         counters: { ...COUNTERS, toolCalls: 12 },
@@ -349,7 +355,7 @@ describe("planning", () => {
   describe("POST /v1/proposals/{proposalId}/confirm", () => {
     it("stores the choices and confirms", async () => {
       const { proposal } = await startRun();
-      const choices = pinLastRemoveFirst(proposal);
+      const choices = pinLowRemoveFirst(proposal);
 
       const body = expectJson(
         await call(OWNER, "POST", `/v1/proposals/${proposal.id}/confirm`, {
@@ -370,7 +376,7 @@ describe("planning", () => {
 
     it("hides the proposal from another member", async () => {
       const { proposal } = await startRun();
-      const choices = pinLastRemoveFirst(proposal);
+      const choices = pinLowRemoveFirst(proposal);
 
       expectProblem(
         await call(MEMBER, "POST", `/v1/proposals/${proposal.id}/confirm`, {
@@ -447,7 +453,7 @@ describe("planning", () => {
 
       expectProblem(
         await call(OWNER, "POST", `/v1/proposals/${proposal.id}/confirm`, {
-          choices: pinLastRemoveFirst(proposal),
+          choices: pinLowRemoveFirst(proposal),
         }),
         409,
         "stale-context",
@@ -505,6 +511,19 @@ describe("planning", () => {
           expect(item.forUserIds.length).toBeGreaterThan(0);
         }
       }
+    });
+
+    it("hands the agent the confirmed pins and removals", async () => {
+      const agent = fakeAgent();
+      await start({ agent });
+      const { choices } = await built();
+
+      expect(
+        agent.built[0]!.places.map(({ placeId, selection }) => ({
+          placeId,
+          selection,
+        })),
+      ).toEqual(choices);
     });
 
     it("answers a second build with the same draft and no new run", async () => {
