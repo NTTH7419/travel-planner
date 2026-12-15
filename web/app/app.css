@@ -235,3 +235,13 @@ figcaption {
 .price {
   white-space: nowrap;
 }
+
+/* A warning from the agent: shown in red, and never a reason to share. */
+.warning {
+  padding: 0.75rem 1rem;
+  border: 1px solid #b3261e;
+  border-radius: 0.5rem;
+  color: #b3261e;
+  background: #fdecea;
+  font-weight: 600;
+}
