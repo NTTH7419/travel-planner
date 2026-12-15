@@ -14,6 +14,7 @@
     "format:check": "prettier --check src tests api scripts web eslint.config.mjs package.json tsconfig.json vercel.json README.md .github/workflows/ci.yml",
     "typecheck": "tsc --noEmit && react-router typegen web && tsc --noEmit -p web",
     "test": "vitest run",
+    "agent": "tsx --env-file-if-exists=.env src/agent/cli/main.ts",
     "check:bundle": "tsx scripts/check-bundle.ts",
     "check:deployment": "tsx scripts/check-deployment.ts",
     "db:migrate": "tsx src/database/cli.ts migrate",
