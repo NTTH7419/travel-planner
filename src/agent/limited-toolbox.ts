@@ -17,7 +17,7 @@ export type ToolResult =
   | { readonly ok: true; readonly value: unknown }
   | { readonly ok: false; readonly error: string };
 
-export type ToolRunner = (
+export type ToolBox = (
   call: ToolCall,
   signal: AbortSignal,
 ) => Promise<ToolResult>;
@@ -33,14 +33,14 @@ export type Called =
   | { readonly ok: true; readonly result: ToolResult }
   | { readonly ok: false; readonly warning: PlanWarning };
 
-export class LimitedTools {
+export class LimitedToolBox {
   // Calls refused at a limit. They never ran, so they are not tool-log
   // lines; they are kept for the run's diagnostics instead of being hidden.
   readonly refused: ToolCall[] = [];
 
   // `log` holds the lines of earlier phases; build passes propose's.
   constructor(
-    private readonly runner: ToolRunner,
+    private readonly toolBox: ToolBox,
     private readonly limits: RunLimits,
     readonly log: ToolLogLine[] = [],
   ) {}
@@ -54,7 +54,7 @@ export class LimitedTools {
     const seq = this.log.length + 1;
     this.log.push({ seq, tool: call.tool, args: call.args });
     const timed = await this.limits.withinDeadline((signal) =>
-      this.runner(call, signal),
+      this.toolBox(call, signal),
     );
     if (!timed.ok) return timed;
     return { ok: true, result: timed.value };

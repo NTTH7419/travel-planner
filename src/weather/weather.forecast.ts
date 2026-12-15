@@ -33,7 +33,9 @@ export function forecastFor(
   };
 }
 
-function isInWindow(date: string, asOf: string): boolean {
+// Whether a date has a forecast at all: asOf and the six days after it.
+// Extra dates in a weather file do not widen the window.
+export function isInWindow(date: string, asOf: string): boolean {
   const offset = daysBetween(asOf, date);
   return offset >= 0 && offset < FORECAST_DAYS;
 }
