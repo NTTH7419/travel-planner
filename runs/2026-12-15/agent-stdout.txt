@@ -1,0 +1,5 @@
+
+> ai-travel-planner@0.1.0 agent
+> tsx --env-file-if-exists=.env src/agent/cli/main.ts --data data --requests data/travel-eval/dev-set/requests.jsonl --out runs/2026-12-15
+
+12 of 12 requests produced a plan, with model gemini-3.5-flash-lite

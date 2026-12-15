@@ -1,0 +1,37 @@
+AI Travel Planner eval · data /home/quoc/travel-planner/data · AI Travel Planner shared data (product owners)
+requests /home/quoc/travel-planner/data/travel-eval/dev-set/requests.jsonl · plans /home/quoc/travel-planner/runs/2026-12-15/plans.jsonl · tool log /home/quoc/travel-planner/runs/2026-12-15/tool-log.jsonl · cap reading: lowest
+
+12 requests, 12 plans read
+
+Plans
+  request      stops calls  seconds violations  cost per person, from the data
+  d01              5     4     3.69          0  me 0
+  d02              5     4    6.657          0  me 113,000
+  d03              4     6    5.359          0  m1 200,000, m2 200,000, m3 200,000
+  d04              7     8    7.563          0  m1 354,000, m2 354,000, m3 354,000, m4 354,000
+  d05              4     4    3.519          0  me 350,000
+  d06              3     5    6.205          0  m1 35,000, m2 35,000
+  d07              5     4    5.916          0  me 0
+  d08              5     8    8.002          0  m1 0, m2 0, m3 0, m4 0, m5 0
+  d09              7     4    2.786          0  me 85,000
+  d10              7     5    5.248          0  me 0
+  d11              2     5    3.953          0  m1 25,000, m2 25,000
+  d12              4     4    5.316          0  me 0
+
+Violations (0)
+
+Tool calls with the wrong structure (0 of 61)
+
+The bar
+  plans over a cap or the group total  0                  ok    (target = 0)
+  plans with any violation             0                  ok    (target = 0)
+  tool calls with correct structure    100.0% (61/61)     ok    (target >= 80.0%)
+  time for one plan, p90               7.563 s            ok    (target < 60 s)
+  slowest plan                         8.002 s            ok    (target <= 90 s)
+  most tool calls in a plan            8                  ok    (target <= 12)
+
+Not scored here
+  time to a saved schedule against doing it by hand: you measure and report this in PA#5
+  fit to interests, variety, how many stops beyond one a day: this eval only says a plan is valid, not that it is good
+
+PASS
