@@ -1,8 +1,9 @@
-// Propose: find the places open during the trip, let the model score them
-// for each member, and return 8 to 12 of them for confirmation 1. Code calls
-// the tools in a fixed order; the model only judges. See the fallback in
-// section 5 of the brief.
+// Propose: read each member's profile, find the places open during the
+// trip, let the model score them for each member, and return 8 to 12 of them
+// for confirmation 1. Code calls the tools in a fixed order; the model only
+// judges. See the fallback in section 5 of the brief.
 
+import { z } from "zod";
 import type { CatalogStore } from "../places/catalog.store.js";
 import { overlapsOpening } from "../places/opening-hours.js";
 import { minuteOf, weekdayOf } from "../planning/clock.js";
@@ -10,7 +11,11 @@ import type {
   ProposalContent,
   ProposedPlace,
 } from "../plans/planning.model.js";
-import type { TripContext, TripDay } from "../trips/trip.context.js";
+import type {
+  TripContext,
+  TripDay,
+  TripParticipant,
+} from "../trips/trip.context.js";
 import type { AgentProposal, AgentStopped } from "./agent.js";
 import { AgentRun, type Step } from "./agent-run.js";
 import {
@@ -19,7 +24,12 @@ import {
   type ScoringAnswer,
 } from "./answers.js";
 import type { ToolResult } from "./limited-toolbox.js";
-import { type PlaceSummary, scoringRequest } from "./prompts.js";
+import { MAX_REPAIR_ROUNDS, MAX_TOOL_CALLS } from "./limits.js";
+import {
+  type MemberInterests,
+  type PlaceSummary,
+  scoringRequest,
+} from "./prompts.js";
 
 const TOO_FEW_PLACES = {
   code: "interrupted",
@@ -31,15 +41,75 @@ export async function propose(
   catalog: CatalogStore,
   run: AgentRun,
 ): Promise<AgentProposal | AgentStopped> {
+  const profiles = await memberProfiles(context, run);
+  if (!profiles.ok) return run.stopped(profiles.warning);
+  const members = profiles.value;
   const found = await openPlaces(context.days, catalog, run);
   if (!found.ok) return run.stopped(found.warning);
   const places = found.value;
   if (places.length < MIN_PROPOSED) return run.stopped(TOO_FEW_PLACES);
-  const scored = await scoredPlaces(context, places, run);
+  const scored = await scoredPlaces(context.days, members, places, run);
   if (!scored.ok) return run.stopped(scored.warning);
   const content = proposalOf(scored.value);
   const counters = run.counters();
   return { ok: true, counters, content };
+}
+
+// One get_profile call for each member of the run, by alias. The model
+// sees what these calls return: interests and visited places, never a name
+// or a cap.
+//
+// A big group would spend the 12 calls on profiles alone. When the profiles
+// do not fit the calls left after the searches, the checks and the cost,
+// they are read from the run context instead: the same data get_profile
+// gives, so the model sees the same prompt either way.
+async function memberProfiles(
+  context: TripContext,
+  run: AgentRun,
+): Promise<Step<MemberInterests[]>> {
+  const budget = profileCallBudget(context.days.length);
+  if (context.participants.length > budget) {
+    const members = context.participants.map(profileFromContext);
+    return { ok: true, value: members };
+  }
+  const members: MemberInterests[] = [];
+  for (const { alias } of context.participants) {
+    const call = { tool: "get_profile", args: { member: alias } };
+    const called = await run.callTool(call);
+    if (!called.ok) return called;
+    const profile = profileOf(alias, called.value);
+    members.push(profile);
+  }
+  return { ok: true, value: members };
+}
+
+// The calls a run must keep for after the profiles: one search per day, the
+// first validate_plan and its repairs, and compute_cost.
+function profileCallBudget(dayCount: number): number {
+  const checks = 1 + MAX_REPAIR_ROUNDS;
+  const reserved = dayCount + checks + 1;
+  return MAX_TOOL_CALLS - reserved;
+}
+
+function profileFromContext(participant: TripParticipant): MemberInterests {
+  const { alias, interests, visitedPlaceIds } = participant;
+  return { alias, interests, visitedPlaceIds };
+}
+
+const profileResult = z.object({
+  interests: z.array(z.string()),
+  visitedPlaces: z.array(z.string()),
+});
+
+// A profile that cannot be read counts as a member with no interests:
+// the run goes on, and the scores say the place matches nothing.
+function profileOf(alias: string, result: ToolResult): MemberInterests {
+  const empty = { alias, interests: [], visitedPlaceIds: [] };
+  if (!result.ok) return empty;
+  const parsed = profileResult.safeParse(result.value);
+  if (!parsed.success) return empty;
+  const { interests, visitedPlaces } = parsed.data;
+  return { alias, interests, visitedPlaceIds: visitedPlaces };
 }
 
 // One search_places call for each day. search_places gives places open at
@@ -85,24 +155,16 @@ function isOpenDuring(
   return overlapsOpening(found.openingHours, weekday, from, to);
 }
 
-// The model sees each member as an alias with what get_profile would give:
-// interests and visited places. Never a name or a cap.
 async function scoredPlaces(
-  context: TripContext,
+  days: readonly TripDay[],
+  members: readonly MemberInterests[],
   places: readonly PlaceSummary[],
   run: AgentRun,
 ): Promise<Step<ScoringAnswer>> {
-  const members = context.participants.map(
-    ({ alias, interests, visitedPlaceIds }) => ({
-      alias,
-      interests,
-      visitedPlaceIds,
-    }),
-  );
-  const request = scoringRequest(context.days, members, places);
+  const request = scoringRequest(days, members, places);
   const placeIds = places.map(({ id }) => id);
   const aliases = members.map(({ alias }) => alias);
-  const scope = { placeIds, aliases, days: context.days };
+  const scope = { placeIds, aliases, days };
   const schema = scoringAnswerSchema(scope);
   return run.askModel(request, schema);
 }

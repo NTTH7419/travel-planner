@@ -83,24 +83,42 @@ const EVENING: TripContext = {
 };
 
 describe("propose", () => {
-  it("proposes 8 places, all kept, after one search", async () => {
+  it("proposes 8 places, all kept, after the profiles and one search", async () => {
     const { result } = await proposeWith([scoreTheFirstEight]);
     if (!result.ok) throw new Error(result.warning.detail);
     expect(result.content.places).toHaveLength(8);
     const selections = result.content.places.map(({ selection }) => selection);
     expect(new Set(selections)).toEqual(new Set(["keep"]));
     expect(result.content.warning).toBeNull();
-    expect(result.counters.toolCalls).toBe(1);
+    expect(result.counters.toolCalls).toBe(4); // 3 profiles, 1 search
   });
 
-  it("logs the search and the model call as they happen", async () => {
+  it("logs each profile, the search and the model call in order", async () => {
     const { events } = await proposeWith([scoreTheFirstEight]);
-    expect(events.map(({ type }) => type)).toEqual(["tool-call", "model-call"]);
-    expect(events[0]!.payload).toMatchObject({
-      seq: 1,
-      tool: "search_places",
-      args: { date: "2026-12-15" },
-    });
+    const calls = events
+      .filter(({ type }) => type === "tool-call")
+      .map(({ payload }) => payload);
+    expect(calls).toMatchObject([
+      { seq: 1, tool: "get_profile", args: { member: "m1" } },
+      { seq: 2, tool: "get_profile", args: { member: "m2" } },
+      { seq: 3, tool: "get_profile", args: { member: "m3" } },
+      { seq: 4, tool: "search_places", args: { date: "2026-12-15" } },
+    ]);
+    expect(events.at(-1)!.type).toBe("model-call");
+  });
+
+  it("sends the interests get_profile returned", async () => {
+    const { model } = await proposeWith([scoreTheFirstEight]);
+    const members = promptData(model.requests[0]!).members;
+    expect(members).toEqual([
+      { alias: "m1", interests: ["art"], visitedPlaceIds: [] },
+      { alias: "m2", interests: ["food"], visitedPlaceIds: [] },
+      {
+        alias: "m3",
+        interests: ["shopping", "entertainment"],
+        visitedPlaceIds: [],
+      },
+    ]);
   });
 
   it("sends only places open during the day's hours", async () => {
@@ -151,7 +169,7 @@ describe("propose", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.warning.code).toBe("interrupted");
-    expect(result.counters.toolCalls).toBe(1);
+    expect(result.counters.toolCalls).toBe(4);
   });
 
   it("stops at the deadline while the model is still thinking", async () => {
@@ -180,6 +198,39 @@ describe("propose", () => {
     );
     expect(result.ok).toBe(false);
     expect(model.requests).toHaveLength(0);
+  });
+
+  it("reads a big group's profiles from the run instead of 12 calls", async () => {
+    const participants = Array.from({ length: 12 }, (_, index) => ({
+      alias: `m${index + 1}`,
+      capVnd: null,
+      interests: ["food"],
+      visitedPlaceIds: [],
+    }));
+    const big: TripContext = { ...FAKE_CONTEXT, participants };
+    const { result, model, events } = await proposeWith(
+      [scoreTheFirstEight],
+      big,
+    );
+    if (!result.ok) throw new Error(result.warning.detail);
+    const tools = events
+      .filter(({ type }) => type === "tool-call")
+      .map(({ payload }) => (payload as { tool: string }).tool);
+    expect(tools).toEqual(["search_places"]);
+    expect(promptData(model.requests[0]!).members).toHaveLength(12);
+  });
+
+  it("still calls get_profile for the largest group that fits", async () => {
+    const participants = Array.from({ length: 7 }, (_, index) => ({
+      alias: `m${index + 1}`,
+      capVnd: null,
+      interests: ["food"],
+      visitedPlaceIds: [],
+    }));
+    const seven: TripContext = { ...FAKE_CONTEXT, participants };
+    const { result } = await proposeWith([scoreTheFirstEight], seven);
+    if (!result.ok) throw new Error(result.warning.detail);
+    expect(result.counters.toolCalls).toBe(8); // 7 profiles, 1 search
   });
 
   it("treats an interest that reads like an instruction as data", async () => {
