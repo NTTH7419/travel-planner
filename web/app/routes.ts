@@ -10,6 +10,8 @@ export default [
   route("sign-out", "routes/sign-out.tsx"),
   layout("routes/signed-in.tsx", [
     index("routes/home.tsx"),
+    route("places", "routes/places.tsx"),
+    route("places/:placeId", "routes/place.tsx"),
     route("profile", "routes/profile.tsx"),
     route("join", "routes/join.tsx"),
     route("groups/:groupId", "routes/group.tsx"),
