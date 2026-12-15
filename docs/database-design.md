@@ -3,7 +3,8 @@
 Decision date: 9 December 2026; revised 10 December 2026 for original catalog
 IDs at the user's request. Places and menu items use their published string
 IDs directly in the API, domain, tools and PostgreSQL; no numeric catalog
-surrogates or second source_id column. Users/groups/trips/plans and dataset
+surrogates or second source_id column. Migration 003 adds accounts, groups
+and trips. Users/groups/trips/plans and dataset
 versions retain numeric IDs. This supersedes the earlier numeric-catalog
 choice. The catalog portion is implemented by migrations 001 and forward
 002, plus the string-ID store/importer. Other application tables remain a
@@ -79,13 +80,13 @@ not be added again.
 
 | Table                 | Columns and constraints                                                                                                                                                                                                                                     |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`               | `id`, unique `auth_subject uuid`, `display_name`, `created_at`. Passwords stay with Supabase Auth.                                                                                                                                                          |
-| `user_interests`      | `user_id`, `interest text`; composite primary key. Free text under the [profile contract](contract/profile.md), so it is untrusted data.                                                                                                                    |
-| `user_visited_places` | user_id, dataset_version_id, place_id text, visited_at; primary key user/version/place with composite FK to places. Profiles retain exact published IDs.                                                                                                    |
+| `users`               | `id`, unique `auth_subject uuid`, nullable `display_name`, `created_at`. A null name is shown as `User {id}`. Passwords stay with Supabase Auth.                                                                                                            |
+| `user_interests`      | `user_id`, `interest text`, `position`; primary key user/interest. `position` keeps the order the user sent. Free text under the [profile contract](contract/profile.md), so it is untrusted data.                                                          |
+| `user_visited_places` | user_id, dataset_version_id, place_id text, position; primary key user/version/place with composite FK to places. Profiles retain exact published IDs.                                                                                                      |
 | `groups`              | `id`, `name`, `created_by`, `total_budget_vnd`, `revision`, `created_at`. Creator references `users`; creation also inserts membership in one transaction.                                                                                                  |
 | `group_members`       | `group_id`, `user_id`, nullable `cap_vnd`, `joined_at`; composite primary key. A user may join multiple groups. Null means no personal cap and never blocks planning. A member may set/change/clear only their own cap; lowest non-null cap binds everyone. |
 | `group_invites`       | `id`, `group_id`, `created_by`, unique `token_hash`, `expires_at`, nullable `revoked_at`. Store a hash, not the plaintext invite token. Join inserts membership idempotently under the invite's contract rules.                                             |
-| `trips`               | `id`, nullable `group_id`, `created_by`, `dataset_version_id`, `starts_on`, `ends_on`, `budget_mode`, nullable `individual_budget_vnd`, `revision`, `created_at`, `updated_at`. Scope and dataset are immutable; personal mode has no group.                |
+| `trips`               | `id`, nullable `group_id`, `created_by`, `dataset_version_id`, nullable `individual_budget_vnd`, `revision`, `created_at`, `updated_at`. Scope and dataset are immutable; personal mode has no group.                                                       |
 | `trip_days`           | trip_id, dataset_version_id, local_date, starts_minute, ends_minute, start_place_id text; primary key trip/date. FKs bind trip/release and departure version/id. Same-date window: 0 <= starts_minute < ends_minute <= 1440.                                |
 
 The [trips contract](contract/trips.md) defines the web request shape. Enforce
@@ -105,7 +106,8 @@ the first stop, then between stops. No implicit pins, costs or return legs.
 Full actual visit/cost/weather checks remain in the shared validator; notes
 are not executable rules. This supersedes the 9 December first-stop design.
 
-Derive `starts_on`/`ends_on` from first/last activity-date labels. Require
+Derive `startsOn`/`endsOn` from the first/last activity date and the budget
+mode from `group_id`; neither is stored, so they cannot disagree. Require
 increasing unique dates and same-date windows ending at most at midnight;
 represent overnight activities by separate requested dates/windows. Read-only UTC timestamps
 derive from `Asia/Ho_Chi_Minh`, never from the host timezone.

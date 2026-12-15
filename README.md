@@ -3,9 +3,9 @@
 AI Travel Planner currently contains the PA#2 harness, Save Plan endpoint,
 contract tests, and the published place dataset. The PA#3 architecture below
 is selected for implementation. Catalog SQL migrations and a transactional
-import command are available. A frontend shell in `web/` and the Vercel
-deployment setup exist; sign-in, the HTTP database adapters and the product
-screens are not implemented yet.
+import command are available. The web app in `web/` covers sign-in, profiles,
+groups, invitation links and trip requests, stored in PostgreSQL on the
+deployment. Place search, planning and Save v2 are not implemented yet.
 
 ## Group member
 
@@ -153,12 +153,24 @@ npm run dev:api
 npm run dev:web
 ```
 
+The local API keeps its data in memory and knows only the test tokens `user-1`
+to `user-3`, so signing in with Supabase works on the deployment, not here.
+
 ## Deployment
 
 The site is https://travelplanner-fit.vercel.app. `vercel.json` serves the
 built `web/` app as static files and sends `/v1` and `/v2` to one function,
 `api/index.ts`. The function runs `createDeployedApp()`, which never registers
 Save v1 or the fixed PA#2 tokens.
+
+| Setting                         | Where it is used | Notes                                                                                              |
+| ------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                  | API              | Secret. The `travel_planner_api` login on Supabase's transaction pooler, without `ssl` parameters. |
+| `SUPABASE_URL`, `PUBLIC_ORIGIN` | API              | Optional; the defaults are this project's public addresses.                                        |
+
+The web app's Supabase address and publishable key are public, so they are
+written in `web/app/session.ts`. Set the settings above for Vercel's Production environment only. Run new migrations with the
+administrative login before merging code that needs them.
 
 On a push to `main`, the CI job `Deploy` waits for every other job, deploys,
 and then checks the live site. Vercel's own deployments of `main` are turned

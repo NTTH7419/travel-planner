@@ -2,7 +2,7 @@
 // turns into a response. Steps are numbered as in the contract's check order
 // (docs/contract/save-plan.md); steps 1-3 are HTTP and live in the handler.
 
-import type { GroupStore } from "../groups/group.store.js";
+import type { LegacyGroupStore } from "../groups/legacy-group.store.js";
 import type { PlaceStore } from "../places/place.store.js";
 import { fingerprint, type IdempotencyStore } from "../shared/idempotency.js";
 import type { FieldError } from "../shared/problems.js";
@@ -20,7 +20,7 @@ import { validatePlan } from "./plan.validator.js";
 
 export interface PlanServiceDeps {
   plans: PlanStore;
-  groups: GroupStore;
+  groups: LegacyGroupStore;
   places: PlaceStore;
   savedKeys: IdempotencyStore<Plan>;
   now: () => Date;
@@ -45,7 +45,7 @@ export type SavePlanResult =
 
 export class PlanService {
   private readonly plans: PlanStore;
-  private readonly groups: GroupStore;
+  private readonly groups: LegacyGroupStore;
   private readonly places: PlaceStore;
   private readonly savedKeys: IdempotencyStore<Plan>;
   private readonly now: () => Date;

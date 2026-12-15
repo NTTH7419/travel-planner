@@ -2,6 +2,7 @@
 // error. It registers no routes.
 
 import Fastify, { type FastifyInstance } from "fastify";
+import { ProblemError } from "./problem-error.js";
 import { sendProblem } from "./problems.js";
 
 export interface HttpOptions {
@@ -24,6 +25,12 @@ export function createHttpApp(options: HttpOptions = {}): FastifyInstance {
   });
 
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ProblemError) {
+      if (error.slug === "unauthenticated")
+        reply.header("WWW-Authenticate", "Bearer");
+      sendProblem(reply, error.slug, error.detail, error.errors);
+      return;
+    }
     if ((error as { statusCode?: number }).statusCode === 413) {
       sendProblem(reply, "validation", "The request body is too large", [
         { pointer: "", detail: "must be at most 1 MiB" },
