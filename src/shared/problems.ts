@@ -1,4 +1,5 @@
-// RFC 9457 problem types from section 2 of docs/contract/save-plan.md.
+// RFC 9457 problem types from section 2 of docs/contract/save-plan.md, and
+// those of docs/contract/planning.md and save-plan-v2.md.
 
 import type { FastifyReply } from "fastify";
 
@@ -16,7 +17,16 @@ export const PROBLEMS = {
   "not-found": { status: 404, title: "Not found" },
   "idempotency-key-reused": { status: 422, title: "Idempotency-Key reused" },
   "plan-rejected": { status: 422, title: "Plan rejected by the validator" },
+  "run-in-progress": { status: 409, title: "Run in progress" },
+  "run-interrupted": { status: 409, title: "Run interrupted" },
+  "trip-in-past": { status: 409, title: "Trip date has passed" },
+  "proposal-confirmed": { status: 409, title: "Proposal already confirmed" },
+  "proposal-not-confirmed": { status: 409, title: "Proposal not confirmed" },
+  "stale-context": { status: 409, title: "Planning context changed" },
+  "run-quota-exceeded": { status: 429, title: "Too many runs" },
   internal: { status: 500, title: "Internal error" },
+  "weather-unavailable": { status: 503, title: "Weather unavailable" },
+  "model-unavailable": { status: 503, title: "Model unavailable" },
 } as const;
 
 export type ProblemSlug = keyof typeof PROBLEMS;

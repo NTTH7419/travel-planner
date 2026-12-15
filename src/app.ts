@@ -3,26 +3,39 @@
 // start clean. The public deployment uses deployed-app.ts instead.
 
 import type { FastifyInstance } from "fastify";
+import { createAgent, type Agent } from "./agent/agent.js";
+import { OfflineModel } from "./agent/offline-model.js";
 import { registerApi } from "./api.js";
 import { seedTokens } from "./auth/auth.tokens.js";
 import { seededTokens } from "./auth/authenticate.js";
 import { seedGroups } from "./groups/group.store.js";
 import { seedLegacyGroups } from "./groups/legacy-group.store.js";
 import { FilePlaceCatalog } from "./places/place-catalog.store.js";
+import {
+  PUBLISHED_DATA,
+  publishedCatalog,
+} from "./places/published-catalog.js";
 import { seedPlaces } from "./places/place.store.js";
 import { FileReleaseStore } from "./places/release.store.js";
 import type { Plan } from "./plans/plan.model.js";
 import { planRoutes } from "./plans/plan.routes.js";
 import { PlanService } from "./plans/plan.service.js";
 import { seedPlans } from "./plans/plan.store.js";
+import { MemoryPlanningStore } from "./plans/planning.memory-store.js";
 import { seedProfiles } from "./profile/profile.store.js";
 import { createHttpApp } from "./shared/http.js";
 import { IdempotencyStore } from "./shared/idempotency.js";
 import { seedTrips } from "./trips/trip.store.js";
+import { fileWeather } from "./weather/weather.file.js";
 
 export interface AppOptions {
   // The clock behind every timestamp and expiry. Tests may pass a fixed one.
   now?: () => Date;
+  // The planning agent. By default the real agent with an offline model and
+  // the published weather file: no network, key or cost.
+  agent?: Agent;
+  // Runs one user may start on one local date. Defaults to 10.
+  runsPerDay?: number;
 }
 
 export function createApp(options: AppOptions = {}): FastifyInstance {
@@ -39,6 +52,19 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     trips: seedTrips(),
     now,
     publicOrigin: "https://travel-planner.example",
+    planning: {
+      store: new MemoryPlanningStore(now),
+      agent:
+        options.agent ??
+        createAgent({
+          catalog: publishedCatalog(),
+          weather: fileWeather(PUBLISHED_DATA),
+          model: new OfflineModel(),
+        }),
+      catalog: publishedCatalog(),
+      weather: fileWeather(PUBLISHED_DATA),
+      runsPerDay: options.runsPerDay ?? 10,
+    },
   });
 
   // Save v1 keeps its own PA#2 fixtures.

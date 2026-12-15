@@ -360,3 +360,48 @@
 - **Verification:** `eval.mjs` on the run gives PASS: 12 of 12 plans, 0
   violations, 61 of 61 tool calls well formed, p90 7.6 s, slowest 8.0 s, at
   most 8 tool calls. The run log has no email address and no key.
+
+## 2026-12-15 — PA#3 Product: the two confirmations and Save v2 (P5, P6)
+
+- **Tool:** Claude Code (Claude Opus 5.5).
+- **Asked for:** on branch `feat/product-planning`, explain P5 and P6, then
+  build them: the planning contract's examples, the in-memory planning store,
+  the run, proposal, confirm, build and plan endpoints, Save v2, and the two
+  screens.
+- **Kept:** the user accepted the assistant's proposal to build P5 and P6 on
+  one branch with one commit per part (contract, store, endpoints, Save v2,
+  each screen), tests first, rather than two branches; and to start from the
+  contract commit the planning outline asked for.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation context:** section 7 of `docs/contract/planning.md` fixes
+  the test data: a clock at 2026-12-14 10:00 local, so the published
+  `weather.json` covers the forecast window, and seeded trip 100 moved to
+  15 December by `PATCH`. One store suite runs against any `PlanningStore`, so
+  the PostgreSQL store can reuse it. A working run holds an expiring lease,
+  counters only rise, and a draft is created private and never enters the
+  group list. `createApp()` runs the real agent with an offline model of
+  fixed answers (`src/agent/offline-model.ts`), never on the deployment.
+  Save v2 reads the edited body into the shared plan schema, checks pins and
+  removals, and runs `validatePlan` with current caps and a fresh forecast on
+  every Save; prices come from the catalog and money from `computeCost`.
+- **Caught by the tests:** the first contract test pinned the lowest proposed
+  place. With the offline agent that is p065, a show open 12:00–13:30 with a
+  90-minute visit, which no schedule holds, so the run ended with
+  `run-interrupted`, as it should. A separate test commit pins the
+  second-lowest place and keeps every expectation. That place fits a day
+  without its pin, so a new case checks that build hands the agent exactly
+  the confirmed pins and removals.
+- **Open:** the agent's warning for a pin that does not fit says "confirm
+  again", but the contract allows one confirmation, so the user must start a
+  new run; Engine should reword it. The deployment does not register the
+  planning routes until the PostgreSQL store exists. Over the daily limit the
+  run is created, then interrupted with `429`, to keep the contract's check
+  order (`run-in-progress` before the quota).
+- **Test scope:** 25 store cases, 35 planning and 21 Save v2 contract cases,
+  all through `createApp()` and `app.inject`, with no network, database or
+  real model. The screens have no automated tests and were not driven in a
+  browser.
+- **Verification:** `npm run lint`, `npm run format:check`,
+  `npm run typecheck`, `npm test` (730 tests in 46 files) and the web build
+  passed.

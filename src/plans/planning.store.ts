@@ -4,6 +4,7 @@
 // The store keeps state consistent. It does not decide who may see a resource:
 // services check the owner and the group before they return anything.
 
+import type { Page, PageRequest } from "../shared/input.js";
 import type { RunIdentity, TripContext } from "../trips/trip.context.js";
 import type {
   PlanningRun,
@@ -11,6 +12,7 @@ import type {
   PlanV2Content,
   PlanWarning,
   Proposal,
+  RequestSnapshot,
   ProposalContent,
   RunCounters,
   Selection,
@@ -30,13 +32,15 @@ export interface RunEvent {
   readonly payload: unknown; // no names, email addresses or secrets
 }
 
-export interface Page<T> {
-  readonly items: readonly T[];
-  readonly total: number;
-}
+export type { Page, PageRequest };
+
+// How long a request may work on a run before another may take it over: the
+// agent's 90 seconds, plus room for storage and the network.
+export const RUN_LEASE_MS = 120_000;
 
 export interface PlanningStore {
-  // Undefined when this owner already has a working run for the trip.
+  // Undefined when this owner already has a working run for the trip. A run
+  // whose lease expired is not working: it is interrupted first.
   startRun(
     identity: RunIdentity,
     context: TripContext,
@@ -80,23 +84,27 @@ export interface PlanningStore {
     choices: ReadonlyMap<string, Selection>,
   ): Promise<Proposal | undefined>;
 
+  // Runs the owner started at or after `since`, an ISO instant, for the
+  // daily limit. Interrupted runs count too.
+  countRunsSince(ownerId: number, since: string): Promise<number>;
+
   getRun(id: number): Promise<PlanningRun | undefined>;
   getProposal(id: number): Promise<Proposal | undefined>;
   getPlan(id: number): Promise<PlanV2 | undefined>;
 
   // Drafts and saved plans of one owner, by ascending id.
-  listOwnPlans(
-    ownerId: number,
-    page: number,
-    pageSize: number,
-  ): Promise<Page<PlanV2>>;
+  listOwnPlans(ownerId: number, page: PageRequest): Promise<Page<PlanV2>>;
   // Saved plans only. Neither the items nor the total may include a draft.
   listSavedGroupPlans(
     groupId: number,
-    page: number,
-    pageSize: number,
+    page: PageRequest,
   ): Promise<Page<PlanV2>>;
 
-  // Save v2 adds its own method with the Save task: it must commit the plan,
-  // the snapshot and the idempotency record together.
+  // Save v2: the plan becomes saved, or stays saved, with these stops and
+  // costs, and its revision goes up by one. Undefined for an unknown plan.
+  savePlan(
+    planId: number,
+    content: PlanV2Content,
+    snapshot: RequestSnapshot,
+  ): Promise<PlanV2 | undefined>;
 }
