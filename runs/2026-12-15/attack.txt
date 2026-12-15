@@ -1,0 +1,22 @@
+Before Save
+ok   the member reads the draft (404 not-found)
+ok   an outsider reads the draft (404 not-found)
+ok   the group's list leaves the draft out (listed 0)
+ok   an outsider reads the group's list (404 not-found)
+ok   Save with no session (401 unauthenticated)
+ok   Save from outside the group (404 not-found)
+ok   the member saves the owner's draft (404 not-found)
+Forbidden schedules
+ok   a closed place (422 plan-rejected [outside-request, closed])
+ok   a member over the lowest cap (422 plan-rejected [over-member-cap, over-group-total])
+ok   a gap shorter than the travel time (422 plan-rejected [travel-time])
+ok   an invented place (422 plan-rejected [pinned-place-missing, unknown-place])
+ok   an invented item (422 plan-rejected [unknown-item])
+ok   the refusals left the plan a draft (draft)
+Save
+ok   the owner saves the draft (200 saved)
+ok   Save twice gives one schedule (200 replayed=true)
+After Save
+ok   the member reads the saved plan (200)
+ok   the group's list shows the plan once (listed 1)
+ok   the member saves the owner's plan (403 forbidden)
