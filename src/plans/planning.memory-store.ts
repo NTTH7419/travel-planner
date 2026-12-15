@@ -11,6 +11,7 @@ import type {
   PlanWarning,
   Proposal,
   ProposalContent,
+  RequestSnapshot,
   RunCounters,
   RunStatus,
   Selection,
@@ -190,6 +191,26 @@ export class MemoryPlanningStore implements PlanningStore {
     };
     this.proposals.set(proposalId, confirmed);
     return confirmed;
+  }
+
+  async savePlan(
+    planId: number,
+    content: PlanV2Content,
+    snapshot: RequestSnapshot,
+  ): Promise<PlanV2 | undefined> {
+    const stored = this.plans.get(planId);
+    if (!stored) return undefined;
+    const plan: PlanV2 = {
+      ...stored.plan,
+      ...content,
+      tripRevision: snapshot.tripRevision,
+      status: "saved",
+      revision: stored.plan.revision + 1,
+      savedAt: this.now().toISOString(),
+      requestSnapshot: snapshot,
+    };
+    this.plans.set(planId, { ...stored, plan });
+    return plan;
   }
 
   async countRunsSince(ownerId: number, since: string): Promise<number> {

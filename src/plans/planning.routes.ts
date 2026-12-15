@@ -17,6 +17,7 @@ export const planningRoutes: FastifyPluginAsync<
   app.get("/v1/proposals/:proposalId", planning.getProposal);
   app.post("/v1/proposals/:proposalId/confirm", planning.confirm);
   app.post("/v1/proposals/:proposalId/build", planning.build);
+  app.post("/v2/plans/:planId/save", planning.save);
   app.get("/v2/plans/:planId", planning.getPlan);
   app.get("/v2/plans", planning.listOwn);
   app.get("/v2/groups/:groupId/plans", planning.listOfGroup);

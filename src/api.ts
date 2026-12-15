@@ -18,6 +18,7 @@ import type { PlanningStore } from "./plans/planning.store.js";
 import { profileRoutes } from "./profile/profile.routes.js";
 import { ProfileService } from "./profile/profile.service.js";
 import type { ProfileStore } from "./profile/profile.store.js";
+import type { WeatherSource } from "./weather/weather.model.js";
 import { tripRoutes } from "./trips/trip.routes.js";
 import { TripService } from "./trips/trip.service.js";
 import type { TripStore } from "./trips/trip.store.js";
@@ -39,6 +40,7 @@ export interface PlanningDeps {
   store: PlanningStore;
   agent: Agent;
   catalog: CatalogStore; // the trip's pinned release, for line prices
+  weather: WeatherSource; // Save loads a fresh forecast every time
   runsPerDay: number;
 }
 
@@ -64,7 +66,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   app.register(tripRoutes, { prefix, authenticate, service: tripService });
 
   if (deps.planning) {
-    const { store, agent, catalog, runsPerDay } = deps.planning;
+    const { store, agent, catalog, weather, runsPerDay } = deps.planning;
     app.register(planningRoutes, {
       authenticate,
       service: new PlanningService({
@@ -74,6 +76,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
         tripService,
         trips: deps.trips,
         groups: deps.groups,
+        weather,
         runsPerDay,
       }),
     });

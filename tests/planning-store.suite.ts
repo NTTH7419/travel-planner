@@ -444,6 +444,40 @@ export function planningStoreSuite(
         expect(second.total).toBe(2);
       });
 
+      it("saves a plan, raising its revision, and lists it for the group", async () => {
+        const draft = await draftOf(1, 100);
+        const snapshot = {
+          asOf: "2026-12-14",
+          tripRevision: 2,
+          datasetVersionId: 1,
+          days: CONTEXT.days,
+          budget: {
+            mode: "group" as const,
+            totalBudgetVnd: 2_000_000,
+            members: [
+              { userId: 1, capVnd: 400_000 },
+              { userId: 2, capVnd: 600_000 },
+            ],
+          },
+        };
+
+        const saved = await store.savePlan(draft!.id, DRAFT, snapshot);
+        const again = await store.savePlan(draft!.id, DRAFT, snapshot);
+
+        expect(saved).toMatchObject({
+          id: draft!.id,
+          status: "saved",
+          revision: 1,
+          savedAt: NOW,
+          requestSnapshot: snapshot,
+        });
+        expect(again?.revision).toBe(2);
+        expect(
+          await store.listSavedGroupPlans(1, { page: 1, pageSize: 20 }),
+        ).toEqual({ items: [again], total: 1 });
+        expect(await store.savePlan(999, DRAFT, snapshot)).toBeUndefined();
+      });
+
       it("never lists a draft for the group, nor counts it", async () => {
         await draftOf(1, 100);
         await draftOf(2, 100);

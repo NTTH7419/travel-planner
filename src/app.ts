@@ -70,6 +70,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
           model: new OfflineModel(),
         }),
       catalog: publishedCatalog(),
+      weather: fileWeather(PUBLISHED_DATA),
       runsPerDay: options.runsPerDay ?? 10,
     },
   });

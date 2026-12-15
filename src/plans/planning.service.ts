@@ -16,17 +16,27 @@ import { NO_USABLE_ANSWER } from "../agent/agent-run.js";
 import { visibleGroup } from "../groups/group.service.js";
 import type { GroupStore } from "../groups/group.store.js";
 import type { CatalogStore } from "../places/catalog.store.js";
+import { computeCost } from "../planning/cost.js";
+import { validatePlan, type Violation } from "../planning/validator.js";
+import { fingerprint, IdempotencyStore } from "../shared/idempotency.js";
 import { pageFrom, type ReadBody } from "../shared/input.js";
+import type { FieldError } from "../shared/problems.js";
 import { ProblemError } from "../shared/problem-error.js";
-import type { RunIdentity } from "../trips/trip.context.js";
+import {
+  userIdOf,
+  type RunIdentity,
+  type TripContext,
+} from "../trips/trip.context.js";
 import type { TripService } from "../trips/trip.service.js";
 import type { TripStore } from "../trips/trip.store.js";
 import { WeatherUnavailableError } from "../weather/weather.forecast.js";
+import type { WeatherSource } from "../weather/weather.model.js";
 import type {
   PlanningRun,
   PlanV2,
   PlanWarning,
   Proposal,
+  RequestSnapshot,
 } from "./planning.model.js";
 import type { PlanningStore, RunLease } from "./planning.store.js";
 import {
@@ -37,6 +47,7 @@ import {
   runView,
   sameChoices,
 } from "./planning.views.js";
+import { readSaveRequest, type SaveStop } from "./save-v2.request.js";
 
 export interface PlanningServiceDeps {
   planning: PlanningStore;
@@ -45,7 +56,15 @@ export interface PlanningServiceDeps {
   tripService: TripService;
   trips: TripStore;
   groups: GroupStore;
+  weather: WeatherSource;
   runsPerDay: number;
+}
+
+export interface SaveCommand {
+  readonly userId: number;
+  readonly planId: number | undefined;
+  readonly key: string;
+  readonly readBody: ReadBody;
 }
 
 const QUOTA_REACHED: PlanWarning = {
@@ -58,7 +77,85 @@ const FAILED: PlanWarning = {
 };
 
 export class PlanningService {
+  // Successful Saves only, by caller and key.
+  private readonly savedKeys = new IdempotencyStore<PlanV2>();
+
   constructor(private readonly deps: PlanningServiceDeps) {}
+
+  // Save v2, in the order of docs/contract/save-plan-v2.md section 3. The
+  // validator runs on whatever the body holds, every time: an edited
+  // schedule gets no less checking than the agent's draft.
+  async save(command: SaveCommand) {
+    const { userId, planId, key } = command;
+    const body = command.readBody();
+    const plan = await this.getPlan(userId, planId);
+    if (plan.ownerId !== userId) {
+      throw new ProblemError("forbidden", "Only the plan's owner can save it");
+    }
+
+    const print = fingerprint({ op: "save-v2", planId: plan.id, body });
+    const previous = this.savedKeys.lookup(userId, key, print);
+    if (previous.kind === "reused") {
+      throw new ProblemError(
+        "idempotency-key-reused",
+        "This Idempotency-Key was used for another request",
+      );
+    }
+    if (previous.kind === "replay") {
+      return { replayed: true, plan: previous.response };
+    }
+
+    const { proposal, run } = await this.ownProposal(userId, plan.proposalId);
+    const { participants } = run.identity;
+    const request = readSaveRequest(body, participants);
+    const { context } = await this.requireFresh(userId, run.identity);
+
+    const dates = context.days.map(({ date }) => date);
+    let forecast;
+    try {
+      forecast = await this.deps.weather.load(context.asOf, dates);
+    } catch (error) {
+      if (!(error instanceof WeatherUnavailableError)) throw error;
+      throw new ProblemError(
+        "weather-unavailable",
+        "The forecast for this trip cannot be loaded",
+      );
+    }
+    const { catalog } = this.deps;
+    const violations: (FieldError & Partial<Pick<Violation, "alias">>)[] = [
+      ...selectionViolations(proposal, request.stops),
+      ...validatePlan(request.planStops, context, catalog, forecast),
+    ];
+    if (violations.length > 0) {
+      throw new ProblemError(
+        "plan-rejected",
+        `The schedule breaks ${violations.length} rule(s)`,
+        violations.map((violation) => withUserId(violation, participants)),
+      );
+    }
+
+    const cost = computeCost(request.planStops, context, catalog);
+    if (!cost.ok) throw new Error("A valid plan could not be costed");
+    const draft = draftContent(
+      {
+        ok: true,
+        counters: run.counters,
+        stops: request.planStops,
+        cost: cost.cost,
+        warning: plan.warning,
+      },
+      participants,
+      catalog,
+    );
+    const saved = await this.deps.planning.savePlan(
+      plan.id,
+      { ...draft, stops: priced(request.stops, draft) },
+      snapshotOf(run.identity, context),
+    );
+    if (!saved) throw new Error("The plan disappeared");
+    this.savedKeys.remember(userId, key, print, saved);
+    return { replayed: false, plan: saved };
+  }
 
   async startRun(userId: number, tripId: number | undefined) {
     const { identity, context } = await this.deps.tripService.runInput(
@@ -300,10 +397,8 @@ export class PlanningService {
   // The trip, its dataset and its participants are still those the run
   // started from. A cap or total change alone is not stale: Save checks it.
   private async requireFresh(userId: number, identity: RunIdentity) {
-    const { identity: now } = await this.deps.tripService.runInput(
-      userId,
-      identity.tripId,
-    );
+    const input = await this.deps.tripService.runInput(userId, identity.tripId);
+    const now = input.identity;
     const same =
       now.tripRevision === identity.tripRevision &&
       now.datasetVersionId === identity.datasetVersionId &&
@@ -315,6 +410,7 @@ export class PlanningService {
         "The trip changed; start a new run",
       );
     }
+    return input;
   }
 }
 
@@ -334,4 +430,89 @@ function alreadyConfirmed(): ProblemError {
     "proposal-confirmed",
     "The proposal was confirmed with other choices",
   );
+}
+
+// Confirmation 1 holds on every Save: pins in, removed places out.
+function selectionViolations(
+  proposal: Proposal,
+  stops: readonly SaveStop[],
+): FieldError[] {
+  const visited = new Set(stops.map(({ placeId }) => placeId));
+  return proposal.places.flatMap(({ placeId, selection }) => {
+    if (selection === "pin" && !visited.has(placeId)) {
+      return [
+        {
+          pointer: "/stops",
+          code: "pinned-place-missing",
+          detail: `The pinned place ${placeId} is not in the schedule.`,
+        },
+      ];
+    }
+    if (selection === "remove" && visited.has(placeId)) {
+      return [
+        {
+          pointer: "/stops",
+          code: "removed-place",
+          detail: `The removed place ${placeId} is in the schedule.`,
+        },
+      ];
+    }
+    return [];
+  });
+}
+
+// Over HTTP a member is a user id, never a run alias.
+function withUserId(
+  violation: FieldError & Partial<Pick<Violation, "alias">>,
+  participants: RunIdentity["participants"],
+) {
+  const { alias, ...rest } = violation;
+  return alias === undefined
+    ? rest
+    : { ...rest, userId: userIdOf(participants, alias) };
+}
+
+// The submitted stops, in their order, with the catalog's price on each line.
+function priced(
+  stops: readonly SaveStop[],
+  draft: ReturnType<typeof draftContent>,
+) {
+  return stops.map((stop, index) => ({
+    ...stop,
+    items: stop.items.map((line, at) => ({
+      ...line,
+      priceVnd: draft.stops[index]!.items[at]!.priceVnd,
+    })),
+  }));
+}
+
+function snapshotOf(
+  identity: RunIdentity,
+  context: TripContext,
+): RequestSnapshot {
+  const base = {
+    asOf: context.asOf,
+    tripRevision: identity.tripRevision,
+    datasetVersionId: identity.datasetVersionId,
+    days: context.days,
+  };
+  if (context.budget.mode === "individual") {
+    return { ...base, budget: context.budget };
+  }
+  const members = [...identity.participants]
+    .sort((left, right) => left.userId - right.userId)
+    .map(({ userId, alias }) => ({
+      userId,
+      capVnd:
+        context.participants.find((entry) => entry.alias === alias)?.capVnd ??
+        null,
+    }));
+  return {
+    ...base,
+    budget: {
+      mode: "group",
+      totalBudgetVnd: context.budget.totalBudgetVnd,
+      members,
+    },
+  };
 }

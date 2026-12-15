@@ -12,6 +12,7 @@ import type {
   PlanV2Content,
   PlanWarning,
   Proposal,
+  RequestSnapshot,
   ProposalContent,
   RunCounters,
   Selection,
@@ -99,6 +100,11 @@ export interface PlanningStore {
     page: PageRequest,
   ): Promise<Page<PlanV2>>;
 
-  // Save v2 adds its own method with the Save task: it must commit the plan,
-  // the snapshot and the idempotency record together.
+  // Save v2: the plan becomes saved, or stays saved, with these stops and
+  // costs, and its revision goes up by one. Undefined for an unknown plan.
+  savePlan(
+    planId: number,
+    content: PlanV2Content,
+    snapshot: RequestSnapshot,
+  ): Promise<PlanV2 | undefined>;
 }
