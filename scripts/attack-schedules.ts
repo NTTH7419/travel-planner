@@ -117,11 +117,23 @@ function gapShorterThanTravel(draft: Stop[]): Attack {
     const moved = { ...later, startsAt, endsAt };
     return send(name, "travel-time", replaceAt(draft, laterIndex, moved));
   }
-  return {
-    kind: "skip",
-    name,
-    reason: "no day in the draft has two different places",
-  };
+  return copiedRightAfter(name, draft);
+}
+
+// With one place a day, a copy of another day's stop goes right after the
+// first stop, on the first stop's date. The other day keeps its stop.
+function copiedRightAfter(name: string, draft: Stop[]): Attack {
+  const first = draft[0];
+  const other = draft.find((stop) => stop.placeId !== first?.placeId);
+  if (first === undefined || other === undefined) {
+    return { kind: "skip", name, reason: "the draft has only one place" };
+  }
+  const duration = Date.parse(other.endsAt) - Date.parse(other.startsAt);
+  const startsAt = first.endsAt;
+  const endsAt = new Date(Date.parse(startsAt) + duration).toISOString();
+  const copy = { ...other, startsAt, endsAt };
+  const stops = [first, copy, ...draft.slice(1)];
+  return send(name, "travel-time", stops);
 }
 
 function inventedPlace(draft: Stop[]): Attack {

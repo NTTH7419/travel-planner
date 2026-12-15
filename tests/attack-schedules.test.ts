@@ -134,7 +134,26 @@ describe("the attack schedules", () => {
     expect(catalog.priceOf("p003", itemId)).toBeUndefined();
   });
 
-  it("skip the travel attack when no day has two places", () => {
+  it("copy another day's stop right after the first when each day has one place", () => {
+    const oneADay = [
+      draft[0]!,
+      {
+        ...draft[1]!,
+        startsAt: "2026-12-16T04:45:00.000Z",
+        endsAt: "2026-12-16T05:45:00.000Z",
+      },
+    ];
+    const stops = attackNamed(
+      forbiddenSchedules(oneADay, catalog),
+      "travel-time",
+    );
+    expect(stops).toHaveLength(3);
+    expect(stops[1]!.placeId).toBe("p095");
+    expect(stops[1]!.startsAt).toBe(oneADay[0]!.endsAt);
+    expect(stops[2]!.startsAt).toBe("2026-12-16T04:45:00.000Z");
+  });
+
+  it("skip the travel attack when the draft has only one place", () => {
     const single = forbiddenSchedules(draft.slice(0, 1), catalog);
     const travel = single.find((attack) => attack.name.includes("travel"));
     expect(travel?.kind).toBe("skip");
