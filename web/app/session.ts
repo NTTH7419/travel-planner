@@ -4,10 +4,10 @@
 import { AuthClient } from "@supabase/auth-js";
 import { redirect } from "react-router";
 
-// Both values are public. Never put a secret in a VITE_ variable.
+// Both values are public by design: Supabase lets any browser send them.
+// Never put a secret key (sb_secret_...) or a database password here.
 const SUPABASE_URL = "https://lnvwvnqjuypbjnxpkdlt.supabase.co";
-const PUBLISHABLE_KEY: string =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? "";
+const PUBLISHABLE_KEY = "sb_publishable_xDjP8KP63dTQotyDZ_Rw2A_c7eTKVvS";
 
 type Auth = InstanceType<typeof AuthClient>;
 let client: Auth | undefined;
@@ -34,8 +34,6 @@ export async function signIn(
   email: string,
   password: string,
 ): Promise<string | undefined> {
-  if (PUBLISHABLE_KEY === "")
-    return "Sign-in is not configured: the Supabase publishable key is missing.";
   const { error } = await auth().signInWithPassword({ email, password });
   return error?.message;
 }

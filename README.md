@@ -166,10 +166,10 @@ Save v1 or the fixed PA#2 tokens.
 | Setting                         | Where it is used | Notes                                                                                              |
 | ------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                  | API              | Secret. The `travel_planner_api` login on Supabase's transaction pooler, without `ssl` parameters. |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Web build        | Public by design. Never use a secret key here.                                                     |
 | `SUPABASE_URL`, `PUBLIC_ORIGIN` | API              | Optional; the defaults are this project's public addresses.                                        |
 
-Set them for Vercel's Production environment only. Run new migrations with the
+The web app's Supabase address and publishable key are public, so they are
+written in `web/app/session.ts`. Set the settings above for Vercel's Production environment only. Run new migrations with the
 administrative login before merging code that needs them.
 
 On a push to `main`, the CI job `Deploy` waits for every other job, deploys,
