@@ -4,7 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: [pa2, pa3]
+    tags: [pa2, pa3, pa4]
 
 permissions:
   contents: read
@@ -70,6 +70,55 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run check:bundle
+
+  # The eval gate: the agent plans the 12 dev requests and our own with the
+  # real model, inside this job, and the published eval.mjs scores them. A
+  # missing plan or any violation exits non-zero and fails the job. The key
+  # lives only in the repository's secrets. One run at a time, so two pull
+  # requests never share the free tier's per-minute limit.
+  eval:
+    name: Eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency: model-eval
+    env:
+      MODEL_BASE_URL: ${{ secrets.MODEL_BASE_URL }}
+      MODEL_NAME: ${{ secrets.MODEL_NAME }}
+      MODEL_API_KEY: ${{ secrets.MODEL_API_KEY }}
+      DEV: data/travel-eval/dev-set/requests.jsonl
+      OWN: evals/own-requests.jsonl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Published data unchanged
+        run: node data/travel-eval/eval.mjs --data data --check-data
+      - name: Agent on the dev requests
+        run: npm run agent -- --data data --requests "$DEV" --out "$RUNNER_TEMP/eval/dev"
+      - name: Score the dev plans
+        if: ${{ !cancelled() }}
+        run: >-
+          node data/travel-eval/eval.mjs --data data --requests "$DEV"
+          --plans "$RUNNER_TEMP/eval/dev/plans.jsonl" --tools "$RUNNER_TEMP/eval/dev/tool-log.jsonl"
+          --json "$RUNNER_TEMP/eval/dev/eval.json"
+      - name: Agent on our own requests
+        if: ${{ !cancelled() }}
+        run: npm run agent -- --data data --requests "$OWN" --out "$RUNNER_TEMP/eval/own"
+      - name: Score our own plans
+        if: ${{ !cancelled() }}
+        run: >-
+          node data/travel-eval/eval.mjs --data data --requests "$OWN"
+          --plans "$RUNNER_TEMP/eval/own/plans.jsonl" --tools "$RUNNER_TEMP/eval/own/tool-log.jsonl"
+          --json "$RUNNER_TEMP/eval/own/eval.json"
+      - name: Keep the plans, logs and reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-${{ github.sha }}
+          path: ${{ runner.temp }}/eval
 
   # The only way to production: vercel.json turns off Vercel's own deployments
   # of main, so nothing is published before the checks pass.
