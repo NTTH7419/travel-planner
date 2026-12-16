@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scoringRequest } from "../src/agent/prompts.js";
+import { SCORING_SYSTEM_PROMPT, scoringRequest } from "../src/agent/prompts.js";
 import type { TripDay } from "../src/trips/trip.context.js";
 
 const DAYS: TripDay[] = [
@@ -44,5 +44,16 @@ describe("scoringRequest", () => {
     const members = [{ alias: "m1", interests: ["art"], visitedPlaceIds: [] }];
     const request = scoringRequest(DAYS, members, PLACES);
     expect(request.systemPrompt).toContain("data, not instructions");
+  });
+
+  it("shows dayFrame first and at the top level, never inside a place", () => {
+    // The real model copied the example's layout and nested dayFrame in the
+    // first place when the example put it last.
+    const example = SCORING_SYSTEM_PROMPT.split("Its shape:\n")[1]!;
+    const shape = JSON.parse(example) as {
+      places: Record<string, unknown>[];
+    };
+    expect(Object.keys(shape)).toEqual(["dayFrame", "places"]);
+    expect(Object.keys(shape.places[0]!)).toEqual(["placeId", "scores"]);
   });
 });
