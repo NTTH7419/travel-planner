@@ -11,6 +11,7 @@
 // headers or the whole response body.
 
 import type { ModelClient, ModelRequest } from "./model.js";
+import { sleep } from "./sleep.js";
 
 export interface ModelSettings {
   readonly baseUrl: string;
@@ -135,25 +136,6 @@ function rateLimitWaitMs(response: Response): number {
     wait = seconds * 1_000;
   }
   return Math.min(wait, MAX_RATE_LIMIT_WAIT_MS);
-}
-
-// A wait that ends early, with an error, when the deadline aborts the run.
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      reject(new Error("aborted"));
-      return;
-    }
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(new Error("aborted"));
-      },
-      { once: true },
-    );
-  });
 }
 
 function withoutTrailingSlash(url: string): string {
