@@ -163,13 +163,19 @@ function answerText(answer: string | FailedCall): string {
   return `call failed: ${answer.failed}`;
 }
 
-// The second attempt tells the model what was wrong with the first.
+// The second attempt tells the model what was wrong with the first, and
+// points it back at the example. In the PA#4 own-request run the model
+// nested dayFrame inside each place, or proposed too few places, twice in a
+// row; the schema stays as strict, the model is told how to meet it.
+const ANSWER_AGAIN =
+  "Answer again with the whole JSON object, shaped exactly like the example in the instructions: every field at the same level as in the example, and as many items as the rules ask for.";
+
 function withProblem(
   request: ModelRequest,
   problem: string | null,
 ): ModelRequest {
   if (problem === null) return request;
-  const note = `Your previous answer was refused: ${problem}\nAnswer again, following the rules.`;
+  const note = `Your previous answer was refused: ${problem}\n${ANSWER_AGAIN}`;
   const userPrompt = `${request.userPrompt}\n\n${note}`;
   return { ...request, userPrompt };
 }

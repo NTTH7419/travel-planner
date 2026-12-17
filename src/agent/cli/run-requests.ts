@@ -34,9 +34,6 @@ export interface RunOptions {
   readonly requestsPath: string;
   readonly outDir: string;
   readonly model: ModelClient;
-  // A pause between requests keeps a free tier under its per-minute limit.
-  // It is outside every run, so it is never counted as agent time.
-  readonly pauseMs?: number;
   readonly clock?: Clock;
 }
 
@@ -59,7 +56,6 @@ export async function runRequests(options: RunOptions): Promise<RunSummary> {
   const failed: string[] = [];
   let plans = 0;
   for (const [index, text] of lines.entries()) {
-    if (index > 0) await pause(options.pauseMs ?? 0);
     const label = `line ${index + 1}`;
     const parsed = parseRequestLine(text);
     if (!parsed.ok) {
@@ -177,9 +173,4 @@ function secondsOf(counters: RunCounters): number {
 
 function writeLine(path: string, value: unknown): void {
   appendFileSync(path, `${JSON.stringify(value)}\n`);
-}
-
-function pause(ms: number): Promise<void> {
-  if (ms <= 0) return Promise.resolve();
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

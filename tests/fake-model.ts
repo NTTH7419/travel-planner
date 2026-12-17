@@ -2,6 +2,7 @@
 // the network. It keeps every request so a test can read the prompts.
 
 import type { ModelClient, ModelRequest } from "../src/agent/model.js";
+import { SCORING_SYSTEM_PROMPT } from "../src/agent/prompts.js";
 
 // One scripted answer: text to return, text made from the request (to
 // answer with the places it was sent), an error to throw, or "hang" to wait
@@ -37,4 +38,38 @@ function untilAborted(signal: AbortSignal): Promise<string> {
       once: true,
     });
   });
+}
+
+interface PromptData {
+  days: { date: string; from: string; to: string }[];
+  members?: { alias: string }[];
+  places: { id: string }[];
+}
+
+// Answers either prompt like a cooperative model: the first 10 places, each
+// member scored, and the places shared out over the days in turn.
+export function cooperative(request: ModelRequest): string {
+  const data = JSON.parse(request.userPrompt) as PromptData;
+  if (request.systemPrompt === SCORING_SYSTEM_PROMPT) {
+    const places = data.places.slice(0, 10).map(({ id }) => ({
+      placeId: id,
+      scores: data.members!.map(({ alias }) => ({
+        alias,
+        score: 5,
+        reason: "It fits.",
+      })),
+    }));
+    const dayFrame = data.days.map(({ date, from, to }) => ({
+      date,
+      blocks: [{ start: from, end: to, activity: "Explore" }],
+    }));
+    return JSON.stringify({ places, dayFrame });
+  }
+  const days = data.days.map(({ date }, day) => ({
+    date,
+    placeIds: data.places
+      .map(({ id }) => id)
+      .filter((_, index) => index % data.days.length === day),
+  }));
+  return JSON.stringify({ days });
 }

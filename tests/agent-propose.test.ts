@@ -155,6 +155,22 @@ describe("propose", () => {
     expect(events.map(({ type }) => type)).toContain("answer-refused");
   });
 
+  it("points the model back at the example when the shape is wrong", async () => {
+    // The real model put dayFrame inside each place (own request o08).
+    const withoutDayFrame = (request: ModelRequest): string => {
+      const answer = JSON.parse(scoreTheFirstEight(request)) as object;
+      return JSON.stringify({ ...answer, dayFrame: undefined });
+    };
+    const { result, model } = await proposeWith([
+      withoutDayFrame,
+      scoreTheFirstEight,
+    ]);
+    expect(result.ok).toBe(true);
+    const second = model.requests[1]!.userPrompt;
+    expect(second).toContain("dayFrame");
+    expect(second).toContain("shaped exactly like the example");
+  });
+
   it("asks the same again when the call fails", async () => {
     const { result, model } = await proposeWith([
       new Error("rate limited"),
