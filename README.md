@@ -302,9 +302,25 @@ come from the repository's Actions secrets. That key belongs to its own
 Google project, separate from the deployment's, so CI and the deployment
 never use up each other's free quota.
 
-**What one CI run costs:** 24 plans at about 120 VND each (_What one plan
-costs_, above) is about 2,900 VND at the paid price, and 0 VND on our free
-tier.
+**What one CI run costs, measured.** The CI key's project is used by the
+`Eval` job only. On 2026-12-17 its Google AI Studio usage page
+([screenshot](docs/evidence/pa4-ci-usage.png)) showed 524,254 input tokens,
+232,944 output tokens and 474 requests over 7 complete runs: the red run,
+the green run, three repeated runs, and the runs of two later pull requests.
+
+|          |  7 runs | Per run (÷ 7) | Per plan (÷ 24) |
+| -------- | ------: | ------------: | --------------: |
+| In       | 524,254 |      ≈ 74,900 |         ≈ 3,120 |
+| Out      | 232,944 |      ≈ 33,300 |         ≈ 1,390 |
+| Requests |     474 |          ≈ 68 |           ≈ 2.8 |
+
+- **On our free tier:** 0 VND per run.
+- **At the paid price:** 74,900 × $0.30 / 1M + 33,300 × $2.50 / 1M = $0.0225 +
+  $0.0832 ≈ **$0.106 per run**, about 2,750 VND at 26,000 VND per dollar.
+
+The tokens per plan match the PA#3 measurement (_What one plan costs_,
+above). The same page showed about 35 answers of `503` (the model overloaded)
+and no `429`: the pacing keeps the job under the per-minute limit.
 
 ### The held-out run
 
