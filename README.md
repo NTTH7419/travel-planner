@@ -189,9 +189,11 @@ the JavaScript a deployment serves.
 
 ## CI and branch protection
 
-The workflow runs the four checks, and a build with the bundle check, on every
-pull request, pushes to `main`, and the submission tags `pa2` and `pa3`. Require all four named CI jobs on `main` and require
-a pull request before merging. Keep direct pushes and force pushes blocked.
+The workflow runs the four checks, a build with the bundle check, and the
+eval gate on every pull request, pushes to `main`, and the submission tags
+`pa2`, `pa3` and `pa4`. Require the four named CI jobs and `Eval` on `main`
+and require a pull request before merging. Keep direct pushes and force
+pushes blocked.
 
 ## Assistant rules, permissions and secrets
 
@@ -280,6 +282,50 @@ under the free tier's 15 a minute; the wait happens inside each run, so it
 counts in the plan's `seconds`. The 2026-12-15 dev run passes `eval.mjs`: 12 of 12 plans,
 0 violations, 61 of 61 tool calls well formed, p90 7.6 s, at most 8 tool
 calls.
+
+### The eval gate in CI
+
+The `Eval` job in [ci.yml](.github/workflows/ci.yml) runs on every pull
+request and is a required check on `main`:
+
+1. `eval.mjs --check-data` confirms the published data is unchanged.
+2. The agent plans the 12 dev requests and our 12 own requests
+   ([evals/](evals/README.md)) with the real model, inside the job.
+3. The published `eval.mjs` scores each set. A missing plan or any violation
+   exits non-zero and fails the job; the plans, tool logs, run logs and
+   reports are kept as the run's artifact.
+
+The full set runs on every pull request, with no subset: 24 requests take
+about 6 to 8 minutes with the pacing. Only one Eval job runs at a time, so
+pull requests never share the per-minute limit. The three model variables
+come from the repository's Actions secrets. That key belongs to its own
+Google project, separate from the deployment's, so CI and the deployment
+never use up each other's free quota.
+
+**What one CI run costs:** 24 plans at about 120 VND each (_What one plan
+costs_, above) is about 2,900 VND at the paid price, and 0 VND on our free
+tier.
+
+### The held-out run
+
+The command the markers run, with the published data folder:
+
+```sh
+npm run agent -- --data <data folder> --requests <requests.jsonl> --out <run dir>
+```
+
+- **Model host:** `generativelanguage.googleapis.com`, over HTTPS. It is the
+  only host the command reaches; weather comes from `<data>/weather.json`.
+- **`marking.env`** holds only `MODEL_BASE_URL`, `MODEL_NAME` and
+  `MODEL_API_KEY`, with a key made for the marking run in a Google project of
+  its own. It is attached to the submission, never committed, and the key is
+  revoked once the mark is out.
+- To use it, export its variables, or copy it to `.env` at the repository
+  root: `npm run agent` loads `.env` when there is one.
+- The command plans one request at a time. Each request's `seconds` includes
+  its waits between model calls, so the seconds in `plans.jsonl` add up to
+  the time the whole command takes. It exits 1 when a request has no plan,
+  after writing every plan it could.
 
 ### Known limits
 

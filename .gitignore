@@ -8,3 +8,5 @@ coverage/
 *.tsbuildinfo
 .react-router/
 .vercel/
+# The key for the markers' held-out run: attached to the submission, never committed.
+marking.env
