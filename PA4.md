@@ -6,8 +6,9 @@ AI Travel Planner, class 23KTPM1. Deployment:
 ## 1. The eval gate
 
 The `Eval` job in [ci.yml](.github/workflows/ci.yml) runs on every pull
-request, on pushes to `main` and on the `pa4` tag, and is a required check on
-`main` (with Lint, Format check, Type check and Tests). Inside the job it:
+request and on the `pa4` tag, and is a required check on `main` (with Lint,
+Format check, Type check and Tests). It does not run again after a merge: the
+pull request already passed it, and each run costs free quota. Inside the job it:
 
 1. checks that the published data is unchanged (`eval.mjs --check-data`);
 2. runs our agent with the real model on the 12 dev requests and on our 12
@@ -83,6 +84,12 @@ output tokens over 7 complete runs, so about 74,900 in and 33,300 out per
 run of 24 plans. At the paid price ($0.30 and $2.50 per 1M tokens) that is
 about **$0.106, or 2,750 VND, per run**; on our free tier it is 0 VND. The
 arithmetic is in the [README](README.md#the-eval-gate-in-ci).
+
+The free tier allows about 500 requests a day per project, so about 7 runs.
+On 2026-12-17 the first CI project ran out in the middle of a run of #28
+([run 49970091467](https://github.com/NTTH7419/travel-planner/actions/runs/49970091467)):
+d01 to d05 got plans, then every request failed. CI moved to a key from a new
+project, and Eval stopped running on pushes to `main`.
 
 ## 2. The held-out run
 

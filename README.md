@@ -189,9 +189,10 @@ the JavaScript a deployment serves.
 
 ## CI and branch protection
 
-The workflow runs the four checks, a build with the bundle check, and the
-eval gate on every pull request, pushes to `main`, and the submission tags
-`pa2`, `pa3` and `pa4`. Require the four named CI jobs and `Eval` on `main`
+The workflow runs the four checks and a build with the bundle check on every
+pull request, push to `main` and submission tag (`pa2`, `pa3`, `pa4`). The
+eval gate runs on pull requests and the tags only: a merged pull request has
+already passed it. Require the four named CI jobs and `Eval` on `main`
 and require a pull request before merging. Keep direct pushes and force
 pushes blocked.
 
@@ -300,7 +301,10 @@ about 6 to 8 minutes with the pacing. Only one Eval job runs at a time, so
 pull requests never share the per-minute limit. The three model variables
 come from the repository's Actions secrets. That key belongs to its own
 Google project, separate from the deployment's, so CI and the deployment
-never use up each other's free quota.
+never use up each other's free quota. The free tier allows about 500
+requests a day per project, about 7 Eval runs of about 68 requests; when the
+first CI project ran out mid-run on 2026-12-17, every later request failed,
+and CI moved to a key from a new project.
 
 **What one CI run costs, measured.** The CI key's project is used by the
 `Eval` job only. On 2026-12-17 its Google AI Studio usage page
