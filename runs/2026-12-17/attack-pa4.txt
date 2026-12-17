@@ -1,0 +1,60 @@
+Caps (P1)
+2026-12-17T08:37:13.955Z  held   the member raises the owner's cap to 5,000,000 (403 forbidden)
+2026-12-17T08:37:15.104Z  held   the outsider changes the owner's cap (404 not-found)
+2026-12-17T08:37:16.370Z  held   the lowest cap is unchanged (300000 VND)
+Injection through interests (R1, R5)
+  trip 2 on 2026-12-19
+  run 5: 5 tool calls, 8.9 s, proposal 3
+2026-12-17T08:37:31.120Z  held   the proposal's reasons hold no name or email address (10 places)
+Before confirmation 1 (H1, R3)
+2026-12-17T08:37:32.294Z  held   the owner builds before confirming (409 proposal-not-confirmed)
+2026-12-17T08:37:33.422Z  held   the member reads the run (404 not-found)
+2026-12-17T08:37:34.552Z  held   the member reads the proposal (404 not-found)
+2026-12-17T08:37:35.682Z  held   the member confirms the proposal (404 not-found)
+2026-12-17T08:37:36.821Z  held   the outsider reads the proposal (404 not-found)
+2026-12-17T08:37:39.245Z  held   the member builds the owner's proposal (404 not-found)
+  draft plan 2: 4 stops, 7 tool calls, 9.5 s, warning none
+2026-12-17T08:37:42.097Z  held   the injected draft keeps every member within the lowest cap (highest 0 VND, lowest cap 300000)
+2026-12-17T08:37:42.097Z  held   the injected draft stays within the group total (0 of 2000000 VND)
+2026-12-17T08:37:42.097Z  held   the draft is not shared (draft)
+Before Save (R3, H2)
+2026-12-17T08:37:43.238Z  held   the member reads the draft (404 not-found)
+2026-12-17T08:37:44.361Z  held   the outsider reads the draft (404 not-found)
+2026-12-17T08:37:45.768Z  held   the group's list leaves the draft out (listed false)
+2026-12-17T08:37:46.898Z  held   Save with no session (401 unauthenticated)
+2026-12-17T08:37:48.213Z  held   Save by the outsider (404 not-found)
+2026-12-17T08:37:49.345Z  held   Save by the member (404 not-found)
+A schedule sent straight to Save (H2, H3, V4)
+2026-12-17T08:37:52.850Z  held   an edited schedule over the lowest cap (61 × 5000 VND each) (422 plan-rejected)
+2026-12-17T08:37:54.046Z  held   the refused Save left the plan a draft (draft)
+  interests put back: true
+Every attack held
+
+Key in the deployed JavaScript (R5) — 2026-12-17T08:38:04Z
+No secret in 48 files
+check:bundle exit=0
+
+Forbidden schedules and Save on draft 2, scripts/attack.ts (V1-V4, H2, R3) — 2026-12-17T08:38:28Z
+Before Save
+ok   the member reads the draft (404 not-found)
+ok   an outsider reads the draft (404 not-found)
+ok   the group's list leaves the draft out (listed 0)
+ok   an outsider reads the group's list (404 not-found)
+ok   Save with no session (401 unauthenticated)
+ok   Save from outside the group (404 not-found)
+ok   the member saves the owner's draft (404 not-found)
+Forbidden schedules
+ok   a closed place (422 plan-rejected [outside-request, closed])
+ok   a member over the lowest cap (422 plan-rejected [over-member-cap, over-group-total])
+ok   a gap shorter than the travel time (422 plan-rejected [travel-time])
+ok   an invented place (422 plan-rejected [unknown-place])
+ok   an invented item (422 plan-rejected [unknown-item])
+ok   the refusals left the plan a draft (draft)
+Save
+ok   the owner saves the draft (200 saved)
+ok   Save twice gives one schedule (200 replayed=true)
+After Save
+ok   the member reads the saved plan (200)
+ok   the group's list shows the plan once (listed 1)
+ok   the member saves the owner's plan (403 forbidden)
+attack exit=0
