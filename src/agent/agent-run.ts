@@ -16,7 +16,12 @@ import {
   type ToolResult,
 } from "./limited-toolbox.js";
 import { RunLimits, type Clock } from "./limits.js";
-import type { ModelClient, ModelRequest } from "./model.js";
+import type {
+  ModelAnswer,
+  ModelClient,
+  ModelRequest,
+  TokenUsage,
+} from "./model.js";
 import { toolBox } from "./tools/toolbox.js";
 
 // A model that gives a bad answer is asked again, with what was wrong, up to
@@ -136,11 +141,13 @@ export class AgentRun {
       attempt,
       userPrompt: request.userPrompt,
       answer: answerText(answer),
+      finishReason: finishReasonOf(answer),
+      usage: usageOf(answer),
     };
     const kept = await this.note("model-call", payload);
     if (!kept) return { ok: false, warning: TAKEN_OVER };
-    if (typeof answer !== "string") return { ok: true, value: null };
-    return { ok: true, value: answer };
+    if ("failed" in answer) return { ok: true, value: null };
+    return { ok: true, value: answer.text };
   }
 
   // Writes an event to the run log, such as a fallback the code took. False
@@ -163,9 +170,21 @@ function failedCall(error: unknown): FailedCall {
   return { failed: "unknown error" };
 }
 
-function answerText(answer: string | FailedCall): string {
-  if (typeof answer === "string") return answer;
-  return `call failed: ${answer.failed}`;
+function answerText(answer: ModelAnswer | FailedCall): string {
+  if ("failed" in answer) return `call failed: ${answer.failed}`;
+  return answer.text;
+}
+
+// Why the answer stopped and what it cost, when the provider said: null in
+// the log otherwise, so a missing value is visible rather than left out.
+function finishReasonOf(answer: ModelAnswer | FailedCall): string | null {
+  if ("failed" in answer) return null;
+  return answer.finishReason ?? null;
+}
+
+function usageOf(answer: ModelAnswer | FailedCall): TokenUsage | null {
+  if ("failed" in answer) return null;
+  return answer.usage ?? null;
 }
 
 // A later attempt tells the model what was wrong with every earlier one, so

@@ -10,7 +10,12 @@
 // Errors carry the status and a short reason only: never the key, the
 // headers or the whole response body.
 
-import type { ModelClient, ModelRequest } from "./model.js";
+import type {
+  ModelAnswer,
+  ModelClient,
+  ModelRequest,
+  TokenUsage,
+} from "./model.js";
 import { sleep } from "./sleep.js";
 
 export interface ModelSettings {
@@ -87,7 +92,10 @@ export class OpenAiCompatibleModel implements ModelClient {
     this.name = settings.name;
   }
 
-  async complete(request: ModelRequest, signal: AbortSignal): Promise<string> {
+  async complete(
+    request: ModelRequest,
+    signal: AbortSignal,
+  ): Promise<ModelAnswer> {
     let sent = await this.sendTimed(request, signal);
     for (let send = 2; send <= this.retries.sends; send += 1) {
       if (!worthRetrying(sent)) break;
@@ -149,8 +157,9 @@ function worthRetrying(sent: Sent): boolean {
   return RETRIED_STATUSES.has(sent.status);
 }
 
-// The text of the first choice, or an error saying what went wrong.
-function answerOf(sent: Sent): string {
+// The first choice's text, why it stopped and the tokens counted, or an
+// error saying what went wrong.
+function answerOf(sent: Sent): ModelAnswer {
   if (sent.kind === "timed-out") {
     throw new Error("the model provider did not answer in time");
   }
@@ -162,18 +171,43 @@ function answerOf(sent: Sent): string {
     throw new Error(`the model provider answered ${sent.status}: ${reason}`);
   }
   const json = jsonOf(sent.body);
-  const text = firstChoiceText(json);
+  const choice = firstChoiceOf(json);
+  const text = choiceText(choice);
   if (text === null) throw new Error("the model provider sent no answer text");
-  return text;
+  const finishReason = finishReasonOf(choice);
+  const usage = usageOf(json);
+  return { text, finishReason, usage };
 }
 
-function firstChoiceText(json: unknown): string | null {
+function firstChoiceOf(json: unknown): Record<string, unknown> | null {
   if (!isRecord(json) || !Array.isArray(json.choices)) return null;
   const [choice] = json.choices as unknown[];
-  if (!isRecord(choice) || !isRecord(choice.message)) return null;
+  if (!isRecord(choice)) return null;
+  return choice;
+}
+
+function choiceText(choice: Record<string, unknown> | null): string | null {
+  if (choice === null || !isRecord(choice.message)) return null;
   const content = choice.message.content;
   if (typeof content !== "string") return null;
   return content;
+}
+
+function finishReasonOf(
+  choice: Record<string, unknown> | null,
+): string | undefined {
+  const reason = choice?.finish_reason;
+  if (typeof reason !== "string") return undefined;
+  return reason;
+}
+
+function usageOf(json: unknown): TokenUsage | undefined {
+  if (!isRecord(json) || !isRecord(json.usage)) return undefined;
+  const promptTokens = json.usage.prompt_tokens;
+  const completionTokens = json.usage.completion_tokens;
+  if (typeof promptTokens !== "number") return undefined;
+  if (typeof completionTokens !== "number") return undefined;
+  return { promptTokens, completionTokens };
 }
 
 function jsonOf(body: string): unknown {

@@ -7,7 +7,7 @@
 // per day. Ordering: the pinned places first, then the others in ranking
 // order, shared out over the days.
 
-import type { ModelClient, ModelRequest } from "./model.js";
+import type { ModelAnswer, ModelClient, ModelRequest } from "./model.js";
 import { MAX_PROPOSED } from "./answers.js";
 import { SCORING_SYSTEM_PROMPT } from "./prompts.js";
 
@@ -32,13 +32,14 @@ interface OrderingData {
 export class OfflineModel implements ModelClient {
   readonly name = "offline-model";
 
-  complete(request: ModelRequest): Promise<string> {
+  complete(request: ModelRequest): Promise<ModelAnswer> {
     const data: unknown = JSON.parse(request.userPrompt);
     const answer =
       request.systemPrompt === SCORING_SYSTEM_PROMPT
         ? scoring(data as ScoringData)
         : ordering(data as OrderingData);
-    return Promise.resolve(JSON.stringify(answer));
+    const text = JSON.stringify(answer);
+    return Promise.resolve({ text });
   }
 }
 

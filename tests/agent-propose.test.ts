@@ -3,7 +3,11 @@ import { createAgent, type RecordEvent } from "../src/agent/agent.js";
 import { MAX_ACTIVITY, MAX_REASON } from "../src/agent/answers.js";
 import { FAKE_CONTEXT } from "../src/agent/agent.fake.js";
 import type { Clock } from "../src/agent/limits.js";
-import type { ModelRequest } from "../src/agent/model.js";
+import type {
+  ModelAnswer,
+  ModelClient,
+  ModelRequest,
+} from "../src/agent/model.js";
 import { loadCatalogFiles } from "../src/places/catalog.loader.js";
 import { CatalogStore } from "../src/places/catalog.store.js";
 import { overlapsOpening } from "../src/places/opening-hours.js";
@@ -106,6 +110,36 @@ describe("propose", () => {
       { seq: 4, tool: "search_places", args: { date: "2026-12-15" } },
     ]);
     expect(events.at(-1)!.type).toBe("model-call");
+  });
+
+  it("logs why each answer stopped and the tokens it took", async () => {
+    const cutOff: ModelClient = {
+      name: "cut-off-model",
+      complete: (request): Promise<ModelAnswer> => {
+        const text = scoreTheFirstEight(request);
+        const usage = { promptTokens: 900, completionTokens: 400 };
+        return Promise.resolve({ text, finishReason: "length", usage });
+      },
+    };
+    const agent = createAgent({
+      catalog,
+      weather,
+      model: cutOff,
+      clock: stoppedClock,
+    });
+    const { events, record } = recorder();
+    await agent.propose(FAKE_CONTEXT, record);
+    const call = events.find(({ type }) => type === "model-call")!;
+    expect(call.payload).toMatchObject({
+      finishReason: "length",
+      usage: { promptTokens: 900, completionTokens: 400 },
+    });
+  });
+
+  it("logs null for both when the model does not say", async () => {
+    const { events } = await proposeWith([scoreTheFirstEight]);
+    const call = events.find(({ type }) => type === "model-call")!;
+    expect(call.payload).toMatchObject({ finishReason: null, usage: null });
   });
 
   it("sends the interests get_profile returned", async () => {
