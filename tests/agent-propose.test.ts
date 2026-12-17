@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createAgent, type RecordEvent } from "../src/agent/agent.js";
+import { MAX_ACTIVITY, MAX_REASON } from "../src/agent/answers.js";
 import { FAKE_CONTEXT } from "../src/agent/agent.fake.js";
 import type { Clock } from "../src/agent/limits.js";
-import type { ModelRequest } from "../src/agent/model.js";
+import type {
+  ModelAnswer,
+  ModelClient,
+  ModelRequest,
+} from "../src/agent/model.js";
 import { loadCatalogFiles } from "../src/places/catalog.loader.js";
 import { CatalogStore } from "../src/places/catalog.store.js";
 import { overlapsOpening } from "../src/places/opening-hours.js";
@@ -107,6 +112,36 @@ describe("propose", () => {
     expect(events.at(-1)!.type).toBe("model-call");
   });
 
+  it("logs why each answer stopped and the tokens it took", async () => {
+    const cutOff: ModelClient = {
+      name: "cut-off-model",
+      complete: (request): Promise<ModelAnswer> => {
+        const text = scoreTheFirstEight(request);
+        const usage = { promptTokens: 900, completionTokens: 400 };
+        return Promise.resolve({ text, finishReason: "length", usage });
+      },
+    };
+    const agent = createAgent({
+      catalog,
+      weather,
+      model: cutOff,
+      clock: stoppedClock,
+    });
+    const { events, record } = recorder();
+    await agent.propose(FAKE_CONTEXT, record);
+    const call = events.find(({ type }) => type === "model-call")!;
+    expect(call.payload).toMatchObject({
+      finishReason: "length",
+      usage: { promptTokens: 900, completionTokens: 400 },
+    });
+  });
+
+  it("logs null for both when the model does not say", async () => {
+    const { events } = await proposeWith([scoreTheFirstEight]);
+    const call = events.find(({ type }) => type === "model-call")!;
+    expect(call.payload).toMatchObject({ finishReason: null, usage: null });
+  });
+
   it("sends the interests get_profile returned", async () => {
     const { model } = await proposeWith([scoreTheFirstEight]);
     const members = promptData(model.requests[0]!).members;
@@ -180,12 +215,73 @@ describe("propose", () => {
     expect(model.requests[1]).toEqual(model.requests[0]);
   });
 
-  it("stops after two bad answers", async () => {
-    const { result } = await proposeWith(["nope", "{}"]);
+  it("stops after three bad answers", async () => {
+    const { result, model } = await proposeWith(["nope", "{}", "{}", "{}"]);
     expect(result.ok).toBe(false);
+    expect(model.requests).toHaveLength(3);
     if (result.ok) return;
     expect(result.warning.code).toBe("interrupted");
     expect(result.counters.toolCalls).toBe(4);
+  });
+
+  it("cuts long free text instead of refusing the answer (d04 in CI)", async () => {
+    // CI's d04 lost a whole answer of scores over one 65-character label.
+    const longText = (request: ModelRequest): string => {
+      const answer = JSON.parse(scoreTheFirstEight(request)) as {
+        dayFrame: { blocks: { activity: string }[] }[];
+        places: { scores: { reason: string }[] }[];
+      };
+      answer.dayFrame[0]!.blocks[0]!.activity = "Visit the zoo ".repeat(20);
+      answer.places[0]!.scores[0]!.reason = "It fits. ".repeat(100);
+      return JSON.stringify(answer);
+    };
+    const { result, model } = await proposeWith([longText]);
+    if (!result.ok) throw new Error(result.warning.detail);
+    expect(model.requests).toHaveLength(1);
+    const label = result.content.dayFrame[0]!.blocks[0]!.activity;
+    const reason = result.content.places[0]!.scores[0]!.reason;
+    expect(label.length).toBeLessThanOrEqual(MAX_ACTIVITY);
+    expect(label.startsWith("Visit the zoo")).toBe(true);
+    expect(reason.length).toBeLessThanOrEqual(MAX_REASON);
+  });
+
+  it("still refuses empty free text", async () => {
+    const emptyLabel = (request: ModelRequest): string => {
+      const answer = JSON.parse(scoreTheFirstEight(request)) as {
+        dayFrame: { blocks: { activity: string }[] }[];
+      };
+      answer.dayFrame[0]!.blocks[0]!.activity = "   ";
+      return JSON.stringify(answer);
+    };
+    const { result, model } = await proposeWith([
+      emptyLabel,
+      scoreTheFirstEight,
+    ]);
+    expect(result.ok).toBe(true);
+    expect(model.requests).toHaveLength(2);
+  });
+
+  it("plans after two bad answers, telling the third about both", async () => {
+    const tooFew = (request: ModelRequest): string => {
+      const answer = JSON.parse(scoreTheFirstEight(request)) as {
+        places: unknown[];
+      };
+      return JSON.stringify({ ...answer, places: answer.places.slice(0, 3) });
+    };
+    // JSON cut off with a stray end, as the model sent in CI.
+    const brokenJson = (request: ModelRequest): string =>
+      `${scoreTheFirstEight(request).slice(0, -2)}],"}`;
+    const { result, model } = await proposeWith([
+      tooFew,
+      brokenJson,
+      scoreTheFirstEight,
+    ]);
+    expect(result.ok).toBe(true);
+    expect(model.requests).toHaveLength(3);
+    const third = model.requests[2]!.userPrompt;
+    expect(third).toContain("Your previous answers were refused");
+    expect(third).toContain("places");
+    expect(third).toContain("not valid JSON");
   });
 
   it("stops at the deadline while the model is still thinking", async () => {

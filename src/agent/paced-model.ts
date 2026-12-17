@@ -7,7 +7,7 @@
 // in `seconds` and against the 90-second limit. The seconds in plans.jsonl
 // then add up to the time the whole command takes.
 
-import type { ModelClient, ModelRequest } from "./model.js";
+import type { ModelAnswer, ModelClient, ModelRequest } from "./model.js";
 import { sleep } from "./sleep.js";
 
 export interface Timer {
@@ -29,7 +29,10 @@ export class PacedModel implements ModelClient {
     this.name = inner.name;
   }
 
-  async complete(request: ModelRequest, signal: AbortSignal): Promise<string> {
+  async complete(
+    request: ModelRequest,
+    signal: AbortSignal,
+  ): Promise<ModelAnswer> {
     const now = this.timer.now();
     const start = Math.max(now, this.nextStart);
     // The slot is taken before waiting, so calls made together line up one

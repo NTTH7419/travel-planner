@@ -41,6 +41,11 @@ async function main(): Promise<number> {
     return 2;
   }
   const gapMs = Number(values["gap-ms"] ?? DEFAULT_GAP_MS);
+  // NaN would turn the pacing off without a word.
+  if (!Number.isFinite(gapMs) || gapMs < 0) {
+    console.error(`--gap-ms must be a number of milliseconds\n${USAGE}`);
+    return 2;
+  }
   const provider = new OpenAiCompatibleModel(settings.settings);
   const model = new PacedModel(provider, gapMs);
   const options = {

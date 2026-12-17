@@ -91,7 +91,7 @@ describe("OpenAiCompatibleModel", () => {
   it("sends both prompts as JSON chat and returns the answer text", async () => {
     const { fetchFn, sent } = fakeFetch([answer('{"ok":true}')]);
     const model = new OpenAiCompatibleModel(SETTINGS, fetchFn);
-    const text = await model.complete(REQUEST, signal);
+    const { text } = await model.complete(REQUEST, signal);
     expect(text).toBe('{"ok":true}');
     expect(sent[0]!.url).toBe("https://models.example/v1/chat/completions");
     const body = JSON.parse(sent[0]!.init.body as string) as {
@@ -105,6 +105,30 @@ describe("OpenAiCompatibleModel", () => {
       { role: "user", content: '{"places":[]}' },
     ]);
     expect(body.response_format).toEqual({ type: "json_object" });
+  });
+
+  it("passes on why the answer stopped and the tokens it took", async () => {
+    const body = {
+      choices: [{ message: { content: '{"cut":' }, finish_reason: "length" }],
+      usage: { prompt_tokens: 1_200, completion_tokens: 800 },
+    };
+    const cut = new Response(JSON.stringify(body), { status: 200 });
+    const { fetchFn } = fakeFetch([cut]);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn);
+    const answered = await model.complete(REQUEST, signal);
+    expect(answered).toEqual({
+      text: '{"cut":',
+      finishReason: "length",
+      usage: { promptTokens: 1_200, completionTokens: 800 },
+    });
+  });
+
+  it("leaves both out when the provider does not send them", async () => {
+    const { fetchFn } = fakeFetch([answer("{}")]);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn);
+    const answered = await model.complete(REQUEST, signal);
+    expect(answered.finishReason).toBeUndefined();
+    expect(answered.usage).toBeUndefined();
   });
 
   it("sends the key only in the Authorization header", async () => {
@@ -125,7 +149,9 @@ describe("OpenAiCompatibleModel", () => {
     });
     const { fetchFn, sent } = fakeFetch([busy, answer("{}")]);
     const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
-    await expect(model.complete(REQUEST, signal)).resolves.toBe("{}");
+    await expect(model.complete(REQUEST, signal)).resolves.toMatchObject({
+      text: "{}",
+    });
     expect(sent).toHaveLength(2);
   });
 
@@ -167,14 +193,18 @@ describe("OpenAiCompatibleModel", () => {
   it("sends again when the provider is overloaded (503)", async () => {
     const { fetchFn, sent } = fakeFetch([overloaded(), answer("{}")]);
     const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
-    await expect(model.complete(REQUEST, signal)).resolves.toBe("{}");
+    await expect(model.complete(REQUEST, signal)).resolves.toMatchObject({
+      text: "{}",
+    });
     expect(sent).toHaveLength(2);
   });
 
   it("cuts off a call that hangs and sends it again", async () => {
     const { fetchFn, sent } = fakeFetch(["hang", answer("{}")]);
     const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
-    await expect(model.complete(REQUEST, signal)).resolves.toBe("{}");
+    await expect(model.complete(REQUEST, signal)).resolves.toMatchObject({
+      text: "{}",
+    });
     expect(sent).toHaveLength(2);
   });
 
@@ -199,7 +229,9 @@ describe("OpenAiCompatibleModel", () => {
   it("cuts off a body that stalls after the headers, and sends again", async () => {
     const { fetchFn, sent } = fakeFetch(["stall", answer("{}")]);
     const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
-    await expect(model.complete(REQUEST, signal)).resolves.toBe("{}");
+    await expect(model.complete(REQUEST, signal)).resolves.toMatchObject({
+      text: "{}",
+    });
     expect(sent).toHaveLength(2);
   });
 

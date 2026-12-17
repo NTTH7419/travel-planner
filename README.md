@@ -189,9 +189,12 @@ the JavaScript a deployment serves.
 
 ## CI and branch protection
 
-The workflow runs the four checks, and a build with the bundle check, on every
-pull request, pushes to `main`, and the submission tags `pa2` and `pa3`. Require all four named CI jobs on `main` and require
-a pull request before merging. Keep direct pushes and force pushes blocked.
+The workflow runs the four checks and a build with the bundle check on every
+pull request, push to `main` and submission tag (`pa2`, `pa3`, `pa4`). The
+eval gate runs on pull requests and the tags only: a merged pull request has
+already passed it. Require the four named CI jobs and `Eval` on `main`
+and require a pull request before merging. Keep direct pushes and force
+pushes blocked.
 
 ## Assistant rules, permissions and secrets
 
@@ -280,6 +283,69 @@ under the free tier's 15 a minute; the wait happens inside each run, so it
 counts in the plan's `seconds`. The 2026-12-15 dev run passes `eval.mjs`: 12 of 12 plans,
 0 violations, 61 of 61 tool calls well formed, p90 7.6 s, at most 8 tool
 calls.
+
+### The eval gate in CI
+
+The `Eval` job in [ci.yml](.github/workflows/ci.yml) runs on every pull
+request and is a required check on `main`:
+
+1. `eval.mjs --check-data` confirms the published data is unchanged.
+2. The agent plans the 12 dev requests and our 12 own requests
+   ([evals/](evals/README.md)) with the real model, inside the job.
+3. The published `eval.mjs` scores each set. A missing plan or any violation
+   exits non-zero and fails the job; the plans, tool logs, run logs and
+   reports are kept as the run's artifact.
+
+The full set runs on every pull request, with no subset: 24 requests take
+about 6 to 8 minutes with the pacing. Only one Eval job runs at a time, so
+pull requests never share the per-minute limit. The three model variables
+come from the repository's Actions secrets. That key belongs to its own
+Google project, separate from the deployment's, so CI and the deployment
+never use up each other's free quota. The free tier allows about 500
+requests a day per project, about 7 Eval runs of about 68 requests; when the
+first CI project ran out mid-run on 2026-12-17, every later request failed,
+and CI moved to a key from a new project.
+
+**What one CI run costs, measured.** The CI key's project is used by the
+`Eval` job only. On 2026-12-17 its Google AI Studio usage page
+([screenshot](docs/evidence/pa4-ci-usage.png)) showed 524,254 input tokens,
+232,944 output tokens and 474 requests over 7 complete runs: the red run,
+the green run, three repeated runs, and the runs of two later pull requests.
+
+|          |  7 runs | Per run (÷ 7) | Per plan (÷ 24) |
+| -------- | ------: | ------------: | --------------: |
+| In       | 524,254 |      ≈ 74,900 |         ≈ 3,120 |
+| Out      | 232,944 |      ≈ 33,300 |         ≈ 1,390 |
+| Requests |     474 |          ≈ 68 |           ≈ 2.8 |
+
+- **On our free tier:** 0 VND per run.
+- **At the paid price:** 74,900 × $0.30 / 1M + 33,300 × $2.50 / 1M = $0.0225 +
+  $0.0832 ≈ **$0.106 per run**, about 2,750 VND at 26,000 VND per dollar.
+
+The tokens per plan match the PA#3 measurement (_What one plan costs_,
+above). The same page showed about 35 answers of `503` (the model overloaded)
+and no `429`: the pacing keeps the job under the per-minute limit.
+
+### The held-out run
+
+The command the markers run, with the published data folder:
+
+```sh
+npm run agent -- --data <data folder> --requests <requests.jsonl> --out <run dir>
+```
+
+- **Model host:** `generativelanguage.googleapis.com`, over HTTPS. It is the
+  only host the command reaches; weather comes from `<data>/weather.json`.
+- **`marking.env`** holds only `MODEL_BASE_URL`, `MODEL_NAME` and
+  `MODEL_API_KEY`, with a key made for the marking run in a Google project of
+  its own. It is attached to the submission, never committed, and the key is
+  revoked once the mark is out.
+- To use it, export its variables, or copy it to `.env` at the repository
+  root: `npm run agent` loads `.env` when there is one.
+- The command plans one request at a time. Each request's `seconds` includes
+  its waits between model calls, so the seconds in `plans.jsonl` add up to
+  the time the whole command takes. It exits 1 when a request has no plan,
+  after writing every plan it could.
 
 ### Known limits
 

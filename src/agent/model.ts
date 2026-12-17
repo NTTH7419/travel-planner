@@ -10,9 +10,24 @@ export interface ModelRequest {
   readonly userPrompt: string; // this run's data, as JSON
 }
 
+// The raw text the model answered, and, when the provider says, why it
+// stopped ("stop", "length", a safety stop) and the tokens it counted. Both
+// go to the run log only: in the PA#4 CI run o10 got three answers cut off
+// mid-JSON and the log could not say why.
+export interface ModelAnswer {
+  readonly text: string;
+  readonly finishReason?: string;
+  readonly usage?: TokenUsage;
+}
+
+export interface TokenUsage {
+  readonly promptTokens: number;
+  readonly completionTokens: number;
+}
+
 export interface ModelClient {
   readonly name: string; // written to the run log, such as "gemini-x-flash"
-  // The raw text the model answered. It must stop when the signal aborts at
-  // the deadline; RunLimits drops a late answer either way.
-  complete(request: ModelRequest, signal: AbortSignal): Promise<string>;
+  // It must stop when the signal aborts at the deadline; RunLimits drops a
+  // late answer either way.
+  complete(request: ModelRequest, signal: AbortSignal): Promise<ModelAnswer>;
 }

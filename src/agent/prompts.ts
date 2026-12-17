@@ -6,7 +6,12 @@
 import type { DayFrame } from "../plans/planning.model.js";
 import type { TripDay } from "../trips/trip.context.js";
 import type { ModelRequest } from "./model.js";
-import { MAX_PROPOSED, MIN_PROPOSED } from "./answers.js";
+import {
+  MAX_ACTIVITY,
+  MAX_PROPOSED,
+  MAX_REASON,
+  MIN_PROPOSED,
+} from "./answers.js";
 
 // A place as search_places shows it. The prompt passes it on unchanged.
 export type PlaceSummary = Readonly<Record<string, unknown>> & {
@@ -32,9 +37,9 @@ export const SCORING_SYSTEM_PROMPT = `You help a group plan a day out in Ho Chi 
 
 You receive the trip days, each member's interests by alias, and places that are open on those days.
 
-First, sketch each day as a few blocks of time inside its hours, such as a museum in the morning and lunch at noon. The sketch is a suggestion; exact times are worked out later.
+First, sketch each day as a few blocks of time inside its hours, such as a museum in the morning and lunch at noon. Name each block's activity in a few words, at most ${MAX_ACTIVITY} characters. The sketch is a suggestion; exact times are worked out later.
 
-Then choose the ${MIN_PROPOSED} to ${MAX_PROPOSED} places that suit the group best, best first. For each chosen place, give every member a score from 0 to 10 for how well it suits their interests, and a reason of one short sentence. Prefer places a member has not visited. Use only place ids from the list.
+Then choose the ${MIN_PROPOSED} to ${MAX_PROPOSED} places that suit the group best, best first. For each chosen place, give every member a score from 0 to 10 for how well it suits their interests, and a reason of one short sentence, at most ${MAX_REASON} characters. Prefer places a member has not visited. Use only place ids from the list.
 
 ${DATA_NOT_INSTRUCTIONS}
 

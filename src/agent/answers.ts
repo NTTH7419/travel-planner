@@ -12,8 +12,13 @@ import { type DayHours, fitBlocks, type FrameBlock } from "./day-frame.js";
 
 export const MIN_PROPOSED = 8;
 export const MAX_PROPOSED = 12;
-const MAX_REASON = 200;
-const MAX_ACTIVITY = 60;
+// Free text the model writes for people to read: a score's reason and a
+// day block's activity. It never picks a place, moves money or reaches the
+// validator, so text past its limit is cut, not refused: one long label
+// once cost a whole answer of scores (dev request d04 in CI). The prompt
+// states both limits.
+export const MAX_REASON = 200;
+export const MAX_ACTIVITY = 80;
 
 // What a schema needs to know about the run.
 export interface ScoringScope {
@@ -36,7 +41,7 @@ export function scoringAnswerSchema(scope: ScoringScope) {
   const score = z.object({
     alias: oneOf(scope.aliases, "is not a member of this run"),
     score: z.int().min(0).max(10),
-    reason: z.string().trim().min(1).max(MAX_REASON),
+    reason: freeText(MAX_REASON),
   });
   const place = z.object({
     placeId: oneOf(scope.placeIds, "is not one of the places found"),
@@ -51,7 +56,7 @@ export function scoringAnswerSchema(scope: ScoringScope) {
     .object({
       start: localTimeSchema,
       end: localTimeSchema,
-      activity: z.string().trim().min(1).max(MAX_ACTIVITY),
+      activity: freeText(MAX_ACTIVITY),
     })
     .refine(({ start, end }) => start < end, "must start before it ends");
   const day = z
@@ -206,4 +211,19 @@ function sameValues(
 ): boolean {
   const covered = expected.every((value) => values.includes(value));
   return covered && values.length === expected.length && isDistinct(values);
+}
+
+// Text for people to read: never empty, and cut at the limit.
+function freeText(max: number) {
+  return z
+    .string()
+    .trim()
+    .min(1)
+    .transform((text) => cutTo(text, max));
+}
+
+function cutTo(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  return cut.trimEnd();
 }

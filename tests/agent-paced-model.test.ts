@@ -49,7 +49,7 @@ describe("PacedModel", () => {
 
     const answer = await model.complete(REQUEST, signal());
 
-    expect(answer).toBe("answer 0");
+    expect(answer.text).toBe("answer 0");
     expect(timer.sleeps).toEqual([]);
     expect(model.name).toBe("fake-model");
     expect(inner.requests).toEqual([REQUEST]);
