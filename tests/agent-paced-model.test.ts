@@ -8,9 +8,8 @@ import { describe, expect, it } from "vitest";
 import { runRequests } from "../src/agent/cli/run-requests.js";
 import type { ModelRequest } from "../src/agent/model.js";
 import { PacedModel, type Timer } from "../src/agent/paced-model.js";
-import { SCORING_SYSTEM_PROMPT } from "../src/agent/prompts.js";
 import { publishedData } from "./eval-runner.js";
-import { FakeModel } from "./fake-model.js";
+import { cooperative, FakeModel } from "./fake-model.js";
 
 const REQUEST: ModelRequest = { systemPrompt: "rules", userPrompt: "{}" };
 
@@ -106,39 +105,6 @@ describe("PacedModel", () => {
     expect(inner.requests).toHaveLength(1);
   });
 });
-
-interface PromptData {
-  days: { date: string; from: string; to: string }[];
-  members?: { alias: string }[];
-  places: { id: string }[];
-}
-
-// Answers both prompts like a cooperative model, as in agent-cli.test.ts.
-function cooperative(request: ModelRequest): string {
-  const data = JSON.parse(request.userPrompt) as PromptData;
-  if (request.systemPrompt === SCORING_SYSTEM_PROMPT) {
-    const places = data.places.slice(0, 10).map(({ id }) => ({
-      placeId: id,
-      scores: data.members!.map(({ alias }) => ({
-        alias,
-        score: 5,
-        reason: "It fits.",
-      })),
-    }));
-    const dayFrame = data.days.map(({ date, from, to }) => ({
-      date,
-      blocks: [{ start: from, end: to, activity: "Explore" }],
-    }));
-    return JSON.stringify({ places, dayFrame });
-  }
-  const days = data.days.map(({ date }, day) => ({
-    date,
-    placeIds: data.places
-      .map(({ id }) => id)
-      .filter((_, index) => index % data.days.length === day),
-  }));
-  return JSON.stringify({ days });
-}
 
 describe("the agent command with a paced model", () => {
   it("counts the waits in seconds, so the plans add up to the wall clock", async () => {
