@@ -250,7 +250,9 @@ at each tool call or each stop.
 
 ## 5. Red-team report
 
-_To be written by role C: docs/red-team/._
+At the time of writing, the lecturer has yet to announce on Classroom which
+group will test which team. Our group therefore has no assigned target and
+has been unable to complete the red-team exercise or its report.
 
 ## 6. AI-LOG
 
