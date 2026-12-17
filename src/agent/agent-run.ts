@@ -19,8 +19,12 @@ import { RunLimits, type Clock } from "./limits.js";
 import type { ModelClient, ModelRequest } from "./model.js";
 import { toolBox } from "./tools/toolbox.js";
 
-// A model that gives a bad answer is asked once more, with what was wrong.
-export const MODEL_ATTEMPTS = 2;
+// A model that gives a bad answer is asked again, with what was wrong, up to
+// 3 attempts in all. In a CI run the model gave an activity label over the
+// limit, then broken JSON (dev request d04): a third attempt costs one call,
+// and only when the first two failed. These are not repair rounds: the
+// validator's repairs stay at 2.
+export const MODEL_ATTEMPTS = 3;
 
 export interface PhaseDependencies {
   readonly catalog: CatalogStore;
@@ -92,22 +96,23 @@ export class AgentRun {
   }
 
   // Asks the model for a JSON answer and checks it with the schema. A bad
-  // answer is retried once with what was wrong; a failed call, such as a
-  // rate limit, is retried as it was.
+  // answer is asked again with everything that was wrong so far; a failed
+  // call, such as a rate limit, is asked again as it was.
   async askModel<Schema extends z.ZodType>(
     request: ModelRequest,
     schema: Schema,
   ): Promise<Step<z.output<Schema>>> {
-    let problem: string | null = null;
+    const problems: string[] = [];
     for (let attempt = 1; attempt <= MODEL_ATTEMPTS; attempt += 1) {
-      const asked = withProblem(request, problem);
+      const asked = withProblems(request, problems);
       const answered = await this.answerOf(asked, attempt);
       if (!answered.ok) return answered;
       const text = answered.value;
       if (text === null) continue; // the same request again
       const parsed = parseAnswer(schema, text);
       if (parsed.ok) return { ok: true, value: parsed.value };
-      problem = parsed.error;
+      const problem = parsed.error;
+      problems.push(problem);
       const kept = await this.note("answer-refused", { attempt, problem });
       if (!kept) return { ok: false, warning: TAKEN_OVER };
     }
@@ -163,19 +168,29 @@ function answerText(answer: string | FailedCall): string {
   return `call failed: ${answer.failed}`;
 }
 
-// The second attempt tells the model what was wrong with the first, and
-// points it back at the example. In the PA#4 own-request run the model
+// A later attempt tells the model what was wrong with every earlier one, so
+// fixing one mistake does not bring back another, and points it back at the
+// example. In the PA#4 own-request run the model
 // nested dayFrame inside each place, or proposed too few places, twice in a
 // row; the schema stays as strict, the model is told how to meet it.
 const ANSWER_AGAIN =
   "Answer again with the whole JSON object, shaped exactly like the example in the instructions: every field at the same level as in the example, and as many items as the rules ask for.";
 
-function withProblem(
+function withProblems(
   request: ModelRequest,
-  problem: string | null,
+  problems: readonly string[],
 ): ModelRequest {
-  if (problem === null) return request;
-  const note = `Your previous answer was refused: ${problem}\n${ANSWER_AGAIN}`;
+  if (problems.length === 0) return request;
+  const refused = refusalsOf(problems);
+  const note = `${refused}\n${ANSWER_AGAIN}`;
   const userPrompt = `${request.userPrompt}\n\n${note}`;
   return { ...request, userPrompt };
+}
+
+function refusalsOf(problems: readonly string[]): string {
+  if (problems.length === 1) {
+    return `Your previous answer was refused: ${problems[0]}`;
+  }
+  const listed = problems.map((problem) => `- ${problem}`).join("\n");
+  return `Your previous answers were refused:\n${listed}`;
 }
