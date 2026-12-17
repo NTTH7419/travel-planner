@@ -49,6 +49,38 @@ describe("toolBox", () => {
     }
   });
 
+  it("answers a missing argument by name, counts it, and goes on", async () => {
+    // Every tool with a required argument, called without it. The answer
+    // names each missing argument, which only the argument check can do:
+    // a later lookup would say the place or member is unknown instead.
+    const required: Record<string, string[]> = {
+      get_profile: ["member"],
+      get_menu: ["place"],
+      get_travel_time: ["from", "to"],
+      get_weather: ["date"],
+      compute_cost: ["stops"],
+      validate_plan: ["stops"],
+    };
+    const limits = new RunLimits(NO_COUNTERS);
+    const tools = new LimitedToolBox(box, limits);
+    for (const [tool, names] of Object.entries(required)) {
+      const called = await tools.call({ tool, args: {} });
+      if (!called.ok) throw new Error(`${tool} was refused by a limit`);
+      expect(called.result.ok).toBe(false);
+      if (called.result.ok) continue;
+      for (const name of names) {
+        expect(called.result.error).toContain(`"${name}"`);
+        expect(called.result.error).toContain("received undefined");
+      }
+    }
+    expect(limits.counters().toolCalls).toBe(6);
+    const next = await tools.call({
+      tool: "get_menu",
+      args: { place: "p001" },
+    });
+    expect(next.ok && next.result.ok).toBe(true);
+  });
+
   it("is counted and logged when wrapped, even for a bad call", async () => {
     const tools = new LimitedToolBox(box, new RunLimits(NO_COUNTERS));
     await tools.call({ tool: "get_menu", args: { place: 1 } });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createAgent, type RecordEvent } from "../src/agent/agent.js";
+import { MODEL_ATTEMPTS } from "../src/agent/agent-run.js";
 import {
   FAKE_CONFIRMED_PROPOSAL,
   FAKE_CONTEXT,
@@ -138,6 +139,49 @@ describe("build", () => {
     expect(result.warning).toBeNull();
     expect(events.map(({ type }) => type)).toContain("order-from-ranking");
     expect(result.stops.map(({ place }) => place)).toContain("p063");
+  });
+
+  it("refuses well-formed JSON outside the confirmed places before validate_plan sees it", async () => {
+    // Valid JSON in the right shape, but it brings back the place the user
+    // removed and one that does not exist. The schema refuses it, so the
+    // validator only ever sees a draft made of confirmed places.
+    // A retry adds the problems to the prompt, so the same answer is
+    // made once, from the first request, and given every time.
+    let text: string | undefined;
+    const smuggles = (request: ModelRequest) => {
+      if (text === undefined) {
+        const answer = JSON.parse(everythingOnDayOne(request)) as {
+          days: { date: string; placeIds: string[] }[];
+        };
+        answer.days[0]!.placeIds.push("p054", "p999");
+        text = JSON.stringify(answer);
+      }
+      return text;
+    };
+    const answers = Array<FakeAnswer>(MODEL_ATTEMPTS).fill(smuggles);
+    const { result, events } = await buildWith(answers);
+    if (!result.ok) throw new Error(result.warning.detail);
+
+    const types = events.map(({ type }) => type);
+    expect(types.filter((type) => type === "answer-refused")).toHaveLength(
+      MODEL_ATTEMPTS,
+    );
+    const firstCheck = types.indexOf("tool-call");
+    expect(types.indexOf("answer-refused")).toBeLessThan(firstCheck);
+
+    const checked = events
+      .filter(({ type }) => type === "tool-call")
+      .map(({ payload }) => payload as { tool: string; args: unknown })
+      .filter(({ tool }) => tool === "validate_plan");
+    expect(checked.length).toBeGreaterThan(0);
+    for (const { args } of checked) {
+      const sent = JSON.stringify(args);
+      expect(sent).not.toContain("p054");
+      expect(sent).not.toContain("p999");
+    }
+    const places = result.stops.map(({ place }) => place);
+    expect(places).not.toContain("p054");
+    expect(places).not.toContain("p999");
   });
 
   it("stops when the pins do not fit together", async () => {
