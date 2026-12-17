@@ -274,9 +274,10 @@ node data/travel-eval/eval.mjs --data data \
   --tools runs/<date>/tool-log.jsonl --json runs/<date>/eval.json
 ```
 
-The command writes `plans.jsonl`, `tool-log.jsonl` and `run-log.jsonl` and
-waits `--pause-ms` (default 4000) between requests to stay under the free
-tier's rate limit. The 2026-12-15 dev run passes `eval.mjs`: 12 of 12 plans,
+The command writes `plans.jsonl`, `tool-log.jsonl` and `run-log.jsonl`. It
+keeps model calls `--gap-ms` apart (default 4500, about 13 a minute) to stay
+under the free tier's 15 a minute; the wait happens inside each run, so it
+counts in the plan's `seconds`. The 2026-12-15 dev run passes `eval.mjs`: 12 of 12 plans,
 0 violations, 61 of 61 tool calls well formed, p90 7.6 s, at most 8 tool
 calls.
 

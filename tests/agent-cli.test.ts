@@ -9,47 +9,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contextOf, parseRequestLine } from "../src/agent/cli/request-line.js";
 import { runRequests } from "../src/agent/cli/run-requests.js";
-import type { ModelRequest } from "../src/agent/model.js";
-import { SCORING_SYSTEM_PROMPT } from "../src/agent/prompts.js";
 import { publishedData, root } from "./eval-runner.js";
-import { FakeModel } from "./fake-model.js";
+import { cooperative, FakeModel } from "./fake-model.js";
 
 const devRequests = join(publishedData, "travel-eval/dev-set/requests.jsonl");
 const evalScript = join(root, "data/travel-eval/eval.mjs");
-
-interface PromptData {
-  days: { date: string; from: string; to: string }[];
-  members?: { alias: string }[];
-  places: { id: string }[];
-}
-
-// Answers either prompt like a cooperative model: the first 10 places, each
-// member scored, and the places shared out over the days in turn.
-function cooperative(request: ModelRequest): string {
-  const data = JSON.parse(request.userPrompt) as PromptData;
-  if (request.systemPrompt === SCORING_SYSTEM_PROMPT) {
-    const places = data.places.slice(0, 10).map(({ id }) => ({
-      placeId: id,
-      scores: data.members!.map(({ alias }) => ({
-        alias,
-        score: 5,
-        reason: "It fits.",
-      })),
-    }));
-    const dayFrame = data.days.map(({ date, from, to }) => ({
-      date,
-      blocks: [{ start: from, end: to, activity: "Explore" }],
-    }));
-    return JSON.stringify({ places, dayFrame });
-  }
-  const days = data.days.map(({ date }, day) => ({
-    date,
-    placeIds: data.places
-      .map(({ id }) => id)
-      .filter((_, index) => index % data.days.length === day),
-  }));
-  return JSON.stringify({ days });
-}
 
 function readJsonl<T>(path: string): T[] {
   const text = readFileSync(path, "utf8");

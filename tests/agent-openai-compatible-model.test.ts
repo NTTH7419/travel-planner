@@ -21,17 +21,51 @@ function answer(text: string): Response {
   return new Response(JSON.stringify(body), { status: 200 });
 }
 
-// A fetch that answers from a script and keeps what it was sent.
-function fakeFetch(responses: Response[]) {
+// A fetch that answers from a script and keeps what it was sent. "hang"
+// answers nothing until the call's signal aborts it, like a stuck provider;
+// "stall" sends the headers and then no body; an Error is a failed
+// connection.
+function fakeFetch(responses: (Response | "hang" | "stall" | Error)[]) {
   const sent: { url: string; init: RequestInit }[] = [];
   const fetchFn: Fetch = (url, init) => {
     sent.push({ url, init });
     const next = responses.shift();
     if (!next) return Promise.reject(new Error("no response left"));
+    if (next === "hang") return untilAborted(init.signal!);
+    if (next === "stall") return Promise.resolve(stalledBody(init.signal!));
+    if (next instanceof Error) return Promise.reject(next);
     return Promise.resolve(next);
   };
   return { fetchFn, sent };
 }
+
+function untilAborted(signal: AbortSignal): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    signal.addEventListener("abort", () => reject(new Error("aborted")), {
+      once: true,
+    });
+  });
+}
+
+// A 200 whose body never arrives, until the call's signal aborts it, as a
+// real fetch does.
+function stalledBody(signal: AbortSignal): Response {
+  const body = new ReadableStream({
+    start(controller) {
+      signal.addEventListener("abort", () => controller.error(signal.reason), {
+        once: true,
+      });
+    },
+  });
+  return new Response(body, { status: 200 });
+}
+
+function overloaded(): Response {
+  return new Response("high demand", { status: 503 });
+}
+
+// Short timeouts, so a test never waits for the real 25 seconds.
+const QUICK = { sends: 3, callTimeoutMs: 20, minWaitMs: 1 };
 
 describe("modelSettingsFrom", () => {
   it("names the missing variables, never a value", () => {
@@ -90,16 +124,16 @@ describe("OpenAiCompatibleModel", () => {
       headers: { "retry-after": "0.01" },
     });
     const { fetchFn, sent } = fakeFetch([busy, answer("{}")]);
-    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
     await expect(model.complete(REQUEST, signal)).resolves.toBe("{}");
     expect(sent).toHaveLength(2);
   });
 
-  it("says so plainly when still rate limited", async () => {
+  it("says so plainly when still rate limited after the last send", async () => {
     const busy = () =>
       new Response("busy", { status: 429, headers: { "retry-after": "0.01" } });
-    const { fetchFn } = fakeFetch([busy(), busy()]);
-    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn);
+    const { fetchFn } = fakeFetch([busy(), busy(), busy()]);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
     await expect(model.complete(REQUEST, signal)).rejects.toThrow(
       "rate limited by the model provider (429)",
     );
@@ -125,6 +159,77 @@ describe("OpenAiCompatibleModel", () => {
     });
     const { fetchFn, sent } = fakeFetch([busy]);
     const model = new OpenAiCompatibleModel(SETTINGS, fetchFn);
+    const deadline = AbortSignal.timeout(20);
+    await expect(model.complete(REQUEST, deadline)).rejects.toThrow("aborted");
+    expect(sent).toHaveLength(1);
+  });
+
+  it("sends again when the provider is overloaded (503)", async () => {
+    const { fetchFn, sent } = fakeFetch([overloaded(), answer("{}")]);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
+    await expect(model.complete(REQUEST, signal)).resolves.toBe("{}");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("cuts off a call that hangs and sends it again", async () => {
+    const { fetchFn, sent } = fakeFetch(["hang", answer("{}")]);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
+    await expect(model.complete(REQUEST, signal)).resolves.toBe("{}");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("gives up after the last send and says why", async () => {
+    const script = [overloaded(), "hang" as const, overloaded(), answer("{}")];
+    const { fetchFn, sent } = fakeFetch(script);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
+    await expect(model.complete(REQUEST, signal)).rejects.toThrow(
+      "answered 503",
+    );
+    expect(sent).toHaveLength(3);
+  });
+
+  it("says so when the last send timed out", async () => {
+    const { fetchFn } = fakeFetch(["hang", "hang", "hang"]);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
+    await expect(model.complete(REQUEST, signal)).rejects.toThrow(
+      "did not answer in time",
+    );
+  });
+
+  it("cuts off a body that stalls after the headers, and sends again", async () => {
+    const { fetchFn, sent } = fakeFetch(["stall", answer("{}")]);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
+    await expect(model.complete(REQUEST, signal)).resolves.toBe("{}");
+    expect(sent).toHaveLength(2);
+  });
+
+  it("waits at least the pacing gap before sending again", async () => {
+    const soon = new Response("busy", {
+      status: 429,
+      headers: { "retry-after": "0.001" },
+    });
+    const { fetchFn } = fakeFetch([soon, answer("{}")]);
+    const paced = { sends: 3, callTimeoutMs: 1_000, minWaitMs: 60 };
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, paced);
+    const started = performance.now();
+    await model.complete(REQUEST, signal);
+    expect(performance.now() - started).toBeGreaterThanOrEqual(55);
+  });
+
+  it("reports a failed connection at once instead of sending again", async () => {
+    const refused = new Error("connection refused");
+    const { fetchFn, sent } = fakeFetch([refused, answer("{}")]);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
+    await expect(model.complete(REQUEST, signal)).rejects.toThrow(
+      "connection refused",
+    );
+    expect(sent).toHaveLength(1);
+  });
+
+  it("never sends again once the run's deadline has passed", async () => {
+    const { fetchFn, sent } = fakeFetch(["hang", answer("{}")]);
+    const slow = { sends: 3, callTimeoutMs: 5_000, minWaitMs: 1 };
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, slow);
     const deadline = AbortSignal.timeout(20);
     await expect(model.complete(REQUEST, deadline)).rejects.toThrow("aborted");
     expect(sent).toHaveLength(1);

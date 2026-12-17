@@ -11,14 +11,15 @@ import {
   modelSettingsFrom,
   OpenAiCompatibleModel,
 } from "../openai-compatible-model.js";
+import { PacedModel } from "../paced-model.js";
 import { runRequests } from "./run-requests.js";
 
-// About 2 to 4 model calls per request; 4 seconds apart stays under a free
-// tier's 15 requests a minute.
-const DEFAULT_PAUSE_MS = 4_000;
+// Model calls at least 4.5 seconds apart: about 13 a minute, under a free
+// tier's 15. The wait counts in each plan's seconds.
+const DEFAULT_GAP_MS = 4_500;
 
 const USAGE =
-  "usage: npm run agent -- --data <dir> --requests <file> --out <dir> [--pause-ms <ms>]";
+  "usage: npm run agent -- --data <dir> --requests <file> --out <dir> [--gap-ms <ms>]";
 
 async function main(): Promise<number> {
   const { values } = parseArgs({
@@ -26,7 +27,7 @@ async function main(): Promise<number> {
       data: { type: "string" },
       requests: { type: "string" },
       out: { type: "string" },
-      "pause-ms": { type: "string" },
+      "gap-ms": { type: "string" },
     },
   });
   const { data, requests, out } = values;
@@ -39,14 +40,14 @@ async function main(): Promise<number> {
     console.error(`missing model settings: ${settings.missing.join(", ")}`);
     return 2;
   }
-  const model = new OpenAiCompatibleModel(settings.settings);
-  const pauseMs = Number(values["pause-ms"] ?? DEFAULT_PAUSE_MS);
+  const gapMs = Number(values["gap-ms"] ?? DEFAULT_GAP_MS);
+  const provider = new OpenAiCompatibleModel(settings.settings);
+  const model = new PacedModel(provider, gapMs);
   const options = {
     dataDir: data,
     requestsPath: requests,
     outDir: out,
     model,
-    pauseMs,
   };
   const summary = await runRequests(options);
   console.log(
