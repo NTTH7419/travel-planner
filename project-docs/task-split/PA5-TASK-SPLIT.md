@@ -26,35 +26,31 @@ Criterion 2 (25 points) is shared by all three. Criterion 6 (AI-LOG, 10 points) 
 - `npm test` stays offline: no network, no database server, no real model.
 - **Migrations:** the migrator refuses a file that sorts before one already applied. Do not reserve numbers. Take the next free number just before merging, merge one migration PR at a time, and apply it to production before the code that needs it.
 - Shared files (`src/api.ts`, `src/deployed-app.ts`, `web/app/routes.ts`, `web/app/api.ts`, `package.json`, `README.md`, `AI-LOG.md`, `SELF_ASSESSMENT_REPORT.md`) change in small commits of their own.
-- `web/app/routes/plan.tsx` and `src/plans/` belong to A. B and C ask A before changing them, except for C's event recording in C2.
+- `web/app/routes/plan.tsx` and `src/plans/` belong to A. The only exception is C's recording call at Save (table below).
 
-### Do first, before any code
+- **Scope cuts:** B reads the Facebook post *AI Travel Planner — questions for the product owners* (`#AWAD23KTPM1`). If a part of section 4 is cut, save the link for `PA5.md` and strike the part here. With no posted decision, all ten parts are required. The brief's "order for cutting" is only a suggestion. Nobody waits for this check.
 
-- [ ] **Scope cuts (B).** Read the Facebook post *AI Travel Planner — questions for the product owners* (`#AWAD23KTPM1`). If a part of section 4 is cut, save the link for `PA5.md` and strike the part here. With no posted decision, all ten parts are required. The brief's "order for cutting" is only a suggestion, not a decision.
-- [ ] **Interfaces (all, 30 minutes).** Agree on the table below.
+### No role waits for another
 
-### Where the roles meet
+Each role can start now, build, test, merge and deploy its own part with what is already on `main`. Where two parts meet, the seam below is fixed here, so both sides build to it separately.
 
-| What | Provided by | Used by | Until then |
-| --- | --- | --- | --- |
-| Event recorder: structured events by `runId` and `planId`, including edits and Saves with no agent run | C | A (timing for criterion 4), B (companion model calls) | An in-memory recorder behind the same interface |
-| Trace page for one run, with a stable URL | C | A (link from a problem report) | Link to the agreed URL |
-| Account roles `member`, `business`, `admin`, checked in the backend | B | A (who reads the report list), C (dashboard access) | A fake role in tests |
-| Saved plans created in manual mode, `proposalId` null | A | B (check-in from a plan is optional), C (metrics count them apart) | — |
-| Accounts for each role, seeded on the deployment | B | C (`ACCESS.md`) | — |
+| Seam | Fixed rule | Why nobody waits |
+| --- | --- | --- |
+| Events | Event shape: `at` (UTC), `level`, `service`, `type`, `runId` or null, `planId` or null, `payload` with no name, email or key | Each role writes its own events: A plan events, B match-score calls, C agent runs and the validator at Save. Each has its own table and migration |
+| Trace page | URL `/runs/:runId/trace` | A links to the URL before the page exists. C builds the page from `planning_run_events`, already on `main` |
+| Who opens traces and the dashboard | An allowlist of user ids in an environment variable, owned by C | C does not need B's account roles |
+| Who reads problem reports | Members of the plan's group | A does not need B's account roles |
+| Roles `business` and `admin` | Used only by posts and moderation | They stay inside B's part |
+| Test accounts | The five PA#3 accounts are already on the deployment | A and C use them now. B adds the business and admin accounts |
+| Code both A and C touch | `src/plans/planning.service.ts`: C adds only the call that records the validator run at Save | Small commit; whoever merges second merges `main` first |
 
-### Timeline
+**Joining the parts.** Small PRs, made when both sides are on `main`. They block nobody's own part:
 
-| When | Milestone |
-| --- | --- |
-| Mon Dec 21 | Contracts agreed. C merges the event recorder. B merges account roles. A starts manual mode. |
-| Tue Dec 22 | Manual mode, your places with check-in and reviews, trace page and dashboard on the deployment. |
-| Wed Dec 23, 18:00 | Editing together, problem reports, posts, companions, SLO alert fired. |
-| Wed Dec 23, 22:00 | **Feature freeze.** Fixes only after this. |
-| Thu Dec 24, morning | A runs the 10 requests in both modes. C finishes the post-mortem. All roles test each other's parts on the deployment. |
-| Thu Dec 24, 16:00 | Last merge. Documents complete. Tag `pa5`; check that the deployment shows its hash. |
-| Thu Dec 24, 17:00 | B records the walkthrough. C builds the zip. |
-| Thu Dec 24, before 21:00 | Submit. One hour of slack. |
+- [ ] C adds A's plan events to the log search, so one id finds them.
+- [ ] C adds B's match-score tokens and cost to model spend on the dashboard.
+- [ ] A checks that the report's link opens C's trace page.
+
+Only the submission needs everyone: the final cross-check, the tag, the recording and the zip (section 5).
 
 ---
 
@@ -78,12 +74,12 @@ Folders: `src/plans/`, `src/planning/` (reuse only), a new `src/reports/`, `web/
 
 ### A3. Report a problem (F9)
 - [ ] Any member who sees a saved plan reports a stop: closed, wrong price, too far, not a good fit, with an optional note.
-- [ ] The report list shows plan, stop, reason, time, and a **link to the log of that run**. The report also appears as an event in the run's log.
+- [ ] The report list, open to the plan's group, shows plan, stop, reason, time, and a **link to the log of that run** (`/runs/:runId/trace`). The report is also written as an event with that run's id, so it appears in the run's log.
 - [ ] A manual plan has no run: link to its plan events instead.
 - [ ] Tests: an outsider cannot report or read reports; the report carries the right run id.
 
 ### A4. Agent against manual mode: `docs/manual-vs-agent.md`
-- [ ] Emit events on the server for: request opened (with the mode), Save refused (with the violation codes), Save accepted. Record the number of edits made before Save. **The time is request opened to Save, from these events, not a stopwatch.**
+- [ ] Write A's own plan events on the server, in the shape of section 1, for: request opened (with the mode), Save refused (with the violation codes), Save accepted. Record the number of edits made before Save. **The time is request opened to Save, from these events, not a stopwatch.**
 - [ ] Ten requests listed with id, dates, hours, starting point, budget and group. Say which come from the dev set. Use future dates on the deployment: a past trip is refused.
 - [ ] Both modes for every request, on the deployment, by one named person. Say whether they had seen the request. **Alternate** which mode goes first.
 - [ ] Per request: both times, violations blocked, number of edits, and the raw event lines of each run.
@@ -98,7 +94,7 @@ Folders: `src/plans/`, `src/planning/` (reuse only), a new `src/reports/`, `web/
 
 Folders: `src/places/`, `src/profile/`, `src/groups/`, new `src/visits/`, `src/posts/`, `src/companions/`, and their screens.
 
-### B1. Account roles, first
+### B1. Account roles
 - [ ] Roles `member`, `business` and `admin`, stored in the database and checked by the API. No one can change their own role through the API.
 - [ ] Seed marking accounts on the deployment: member 1, member 2 (same group), an outsider, a business account, an admin. Send them to C for `ACCESS.md`.
 
@@ -121,12 +117,12 @@ Folders: `src/places/`, `src/profile/`, `src/groups/`, new `src/visits/`, `src/p
 
 ### B5. Travel companions (F10)
 - [ ] Opt in and opt out. Only people who opted in appear, and only to others who opted in.
-- [ ] An AI match score with a short reason. The model receives **interests only**: no name, email or numeric id. Check its answer against a schema, keep the score, and record tokens and cost through C's recorder. Define what the screen shows when the model is unavailable.
+- [ ] An AI match score with a short reason. The model receives **interests only**: no name, email or numeric id. Check its answer against a schema, keep the score, and write tokens and cost as B's own events, in the shape of section 1. Define what the screen shows when the model is unavailable.
 - [ ] Block (each disappears for the other) and report.
 - [ ] Out of scope: private messages, chat, live location.
 
 ### B6. Walkthrough recording
-- [ ] Write the script by Wednesday: every row of the criterion 2 table, plus one agent run for a group. One continuous recording, **at most 12 minutes**, on the public URL.
+- [ ] Write the script: every row of the criterion 2 table, plus one agent run for a group. One continuous recording, **at most 12 minutes**, on the public URL.
 - [ ] Record it **after** `pa5` is tagged. See the note on the link in section 5.
 
 ---
@@ -143,11 +139,11 @@ Folders: a new `src/observability/`, dashboard and trace screens, `.github/workf
 - [ ] Check that the database, the host and the model quota survive the holiday week. Check the site every day.
 
 ### C2. Logs and traces (criterion 3)
-- [ ] Merge the event recorder first; A and B depend on it. Build on `planning_run_events` where it fits.
+- [ ] Build on `planning_run_events`, which already records every agent run on `main`. Add only what is missing, such as durations, tokens and the validator run at Save.
 - [ ] Structured log lines: level, time, service, id. **One id finds every line of a run**, across the separate propose, build and Save requests.
 - [ ] Trace page: each tool call as its own step (name, duration, structure correct or not), each model call (model, tokens or cost), each repair round, and the **final validator run at Save**.
 - [ ] Recommended: our own pages over PostgreSQL, because the run events are already there. A hosted free tier is allowed if it is faster; check its retention covers December 31.
-- [ ] Access: admin or a read-only account in `ACCESS.md`. An ordinary member cannot open another group's trace.
+- [ ] Access: the allowlist of section 1, with a read-only account in `ACCESS.md`. An ordinary member cannot open another group's trace.
 - [ ] A test that no name, email or key appears in any recorded line of a whole web run.
 
 ### C3. Dashboard, SLO and alert (criterion 3)
@@ -158,7 +154,7 @@ Folders: a new `src/observability/`, dashboard and trace screens, `.github/workf
 
 ### C4. Weather and holidays (scope 5)
 - [ ] A request on a rainy afternoon: no outdoor stop in an hour above 60%. If the real forecast has no such hour, show the test and say so.
-- [ ] A public holiday: January 1, 2027 is in the fixed table and close to the marking window. Check that the plan takes it into account and that the user can see it, not only that the tool returns it.
+- [ ] A public holiday: January 1, 2027 is in the fixed table and close to the marking window. Check that the plan takes it into account and that the user can see it, not only that the tool returns it. Show it on the trip or proposal screen, not in A's `plan.tsx`.
 
 ### C5. Post-mortem: `docs/postmortem/<YYYY-MM-DD>-<slug>.md` (criterion 5)
 - [ ] Pick a **real** event. Strong candidate: on December 17, 2026 the CI project ran out of free model quota in the middle of a run of PR #28 (run 49970091467, in `PA4.md` section 1). An invented incident scores 0.
@@ -192,10 +188,9 @@ The recording is made after the tag, but its link must be inside the tagged `PA5
 
 | Risk | Plan |
 | --- | --- |
-| Too many features for the time | Build in the order of the timeline. If something must slip, it is promotional posts, then the companion score, then editing together. Without a posted cut it still counts as missing: one or two missing parts lower criterion 2 to 15–21, three or four to 7–14 |
-| A waits for C's event recorder | C merges it on Monday; A codes against the interface |
+| Too many features for the time | Each role builds its required parts in the order listed. If something must slip, it is promotional posts, then the companion score, then editing together. Without a posted cut it still counts as missing: one or two missing parts lower criterion 2 to 15–21, three or four to 7–14 |
 | Two migrations merge in the wrong order | One migration PR at a time, numbered just before merge |
-| Model quota runs out during the 10 requests or the marking window | Check usage daily; keep CI and production on separate projects; keep Thursday's CI runs few |
+| Model quota runs out during the 10 requests or the marking window | Check usage daily; keep CI and production on separate projects; keep CI runs few on the last day |
 | The deployment is down when marked | Two tries on different days; down once caps criterion 1 at 4. The recording is the only fallback |
 | A commit after `pa5` reaches production | Nothing merges to `main` after the tag |
 
