@@ -66,10 +66,11 @@ holiday and the hours with more than a 60% chance of rain, from Open-Meteo.
   one with the rule `rain`. When the week's real forecast has no such hour,
   [the validator's tests](tests/planning-validator.test.ts) show it with a fixed
   forecast.
-- _Holiday:_ make a trip on **January 1, 2027**. The page names New Year's Day,
-  and the agent is told, so its sketch of the day and its choice of places can
+- _Holiday:_ make a trip on **January 1, 2027**. The trip, proposal and
+  plan pages name New Year's Day, and the agent is told, so its sketch of the day and its choice of places can
   take it into account. Holidays on fixed dates are in
   [a table](src/weather/holidays.ts); Tết follows the lunar calendar and is not.
+  Plan 4 on the deployment is an example.
 
 ## 3. Logs, metrics and traces
 
@@ -86,7 +87,8 @@ after Save, or the ops account of `ACCESS.md`.
 | Alert history               | [issues labelled slo-alert](https://github.com/NTTH7419/travel-planner/issues?q=label%3Aslo-alert) |
 
 The run's id finds everything: the propose, build and Save requests all write to
-it. Its trace shows every tool call with its duration and whether its structure
+it. [Run 17](docs/evidence/pa5-trace-run-17.png) of
+the deployment is an example (two screenshots of the page, joined). A trace shows every tool call with its duration and whether its structure
 was correct, every model call with its model, tokens and list price, every
 repair round, and the validator's run at Save, refused or passed. Runs from
 before PA#5 show "–" where a duration was not recorded.
@@ -109,7 +111,15 @@ breach, or a site that does not answer, opens a GitHub issue, which notifies
 everyone watching the repository; the next healthy check closes it. GitHub may
 start a scheduled check late when it is busy.
 
-**When it fired:** _link to the issue, and the run ids behind it._
+**When it fired:** 2026-12-23 at 15:30:06 UTC (22:30 in Vietnam), as
+[issue #34](https://github.com/NTTH7419/travel-planner/issues/34), raised by
+[this check](https://github.com/NTTH7419/travel-planner/actions/runs/51369307999)
+and [sent by email](docs/evidence/pa5-slo-alert-email.png) in the same minute. We
+started that check by hand, with the real limit of 60 seconds: the breach is
+real, not a rehearsal. 3 of 6 runs were good. The misses are runs 6, 8 and 10 of
+December 19, 09:10 to 09:16 UTC, which ended after 38 to 40 seconds with no plan;
+the dashboard lists them. The issue closes by itself once 90% of the week's runs
+are good again.
 
 ### Model spend
 
@@ -117,6 +127,9 @@ The key has no billing account, so the cap is 0 VND and nothing can be billed.
 The dashboard shows that, the list price of the tokens counted, and the
 requests of the last 24 hours against the free tier's 500 a day, which is what
 can really run out.
+
+One plan measured on the deployment, run 17 with four members: 2,177 tokens in
+and 1,937 out, $0.0055 at list price, about 140 VND, and 0 VND billed.
 
 ## 4. Agent against manual mode
 

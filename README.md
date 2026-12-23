@@ -354,9 +354,13 @@ npm run agent -- --data <data folder> --requests <requests.jsonl> --out <run dir
 
 ### Known limits
 
-- Ticket conditions written into item names (student, child, weekday, group
-  size) are not read. Every member pays the cheapest item that is not a
-  service such as parking.
-- Code picks the cheapest dish and the model often ranks free places high, so
+- Ticket conditions (student, under 22, age, height, weekday) exist only as
+  words in the item names of the shared data, and a profile does not say who
+  is a student. So the agent plans with the normal adult ticket: a guess that
+  is too high keeps everyone within their cap. The owner can choose another
+  ticket before Save, but on the page only for the whole group, not for one
+  member. A dearer weekend or holiday ticket is not chosen by itself.
+- Code picks the cheapest dish where people go to eat and the cheapest item
+  elsewhere, and the model often ranks free places high, so
   plans lean cheap: 5 of the 12 dev plans cost 0 VND per person. `eval.mjs`
   checks that a plan is valid, not that it is good.

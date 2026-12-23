@@ -5,7 +5,16 @@
 import { useState } from "react";
 import { Link, useNavigation, useSubmit } from "react-router";
 import places from "virtual:place-names";
-import { api, load, submit, type Plan, type PlaceDetail } from "../api";
+import {
+  api,
+  load,
+  loadForecast,
+  submit,
+  type Plan,
+  type PlaceDetail,
+  type Proposal,
+} from "../api";
+import { DayConditions, type Forecast } from "../components/day-conditions";
 import { Problem } from "../components/problem";
 import { money } from "../format";
 import { memberNames } from "../members";
@@ -14,8 +23,10 @@ import type { Route } from "./+types/plan";
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   const plan = await load<Plan>(`/v2/plans/${params.planId}`);
   const placeIds = [...new Set(plan.stops.map(({ placeId }) => placeId))];
-  const [nameOf, details] = await Promise.all([
+  const forecast = forecastOf(plan);
+  const [nameOf, runId, details] = await Promise.all([
     memberNames(plan.tripId),
+    runIdOf(plan),
     Promise.all(
       placeIds.map((id) =>
         load<PlaceDetail>(`/v1/places/${encodeURIComponent(id)}`),
@@ -25,7 +36,27 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   const menus = Object.fromEntries(
     details.map((place) => [place.id, place.menu]),
   );
-  return { plan, nameOf, menus };
+  return { plan, nameOf, menus, forecast, runId };
+}
+
+// Only the plan's own days: the trip may have moved since.
+async function forecastOf(plan: Plan): Promise<Forecast | null> {
+  const forecast = await loadForecast(plan.tripId);
+  const dates = new Set(
+    plan.stops.map(({ startsAt }) => localOf(startsAt).slice(0, 10)),
+  );
+  const days = forecast?.days.filter(({ date }) => dates.has(date)) ?? [];
+  if (days.length === 0) return null;
+  return { days };
+}
+
+// The run behind the plan, for the link to its trace. Only the owner may open
+// the proposal that names it; anyone else sees no link.
+function runIdOf(plan: Plan): Promise<number | null> {
+  return api<Proposal>(`/v1/proposals/${plan.proposalId}`).then(
+    ({ runId }) => runId,
+    () => null,
+  );
 }
 
 interface SaveRequest {
@@ -110,7 +141,7 @@ export default function PlanPage({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { nameOf, menus } = loaderData;
+  const { nameOf, menus, forecast, runId } = loaderData;
   const plan = actionData?.ok ? actionData.value : loaderData.plan;
   const [stops, setStops] = useState(() => editable(loaderData.plan));
   // One key per content: pressing Save twice replays the same request.
@@ -165,6 +196,15 @@ export default function PlanPage({
         </p>
       )}
 
+      {runId !== null && (
+        <p className="subtitle">
+          <Link to={`/runs/${runId}/trace`}>Trace of run {runId}</Link>
+        </p>
+      )}
+
+      <h2>Weather and holidays</h2>
+      <DayConditions forecast={forecast} />
+
       <h2>Spending</h2>
       <table>
         <thead>
@@ -192,6 +232,11 @@ export default function PlanPage({
       </p>
 
       <h2>Schedule</h2>
+      <p className="subtitle">
+        The agent plans with the normal adult ticket. If everyone may use a
+        cheaper one, such as a student ticket, choose it in the stop&apos;s
+        list.
+      </p>
       <ol className="stack">
         {stops.map((stop, index) => (
           <li key={`${stop.placeId}-${index}`}>
@@ -263,7 +308,9 @@ export default function PlanPage({
                       }
                     />
                   </label>
-                  <span>for {line.forUserIds.map(nameOf).join(", ")}</span>
+                  <span>
+                    each, for {line.forUserIds.map(nameOf).join(", ")}
+                  </span>
                 </li>
               ))}
             </ul>

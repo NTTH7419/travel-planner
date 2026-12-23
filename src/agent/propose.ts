@@ -32,6 +32,7 @@ import {
   type PlaceSummary,
   scoringRequest,
 } from "./prompts.js";
+import { canAfford } from "./usual-item.js";
 
 const TOO_FEW_PLACES = {
   code: "interrupted",
@@ -47,7 +48,7 @@ export async function propose(
   const profiles = await memberProfiles(context, run);
   if (!profiles.ok) return run.stopped(profiles.warning);
   const members = profiles.value;
-  const found = await openPlaces(context.days, catalog, run);
+  const found = await openPlaces(context, catalog, run);
   if (!found.ok) return run.stopped(found.warning);
   const places = found.value;
   if (places.length < MIN_PROPOSED) return run.stopped(TOO_FEW_PLACES);
@@ -127,12 +128,12 @@ function profileOf(alias: string, result: ToolResult): MemberInterests {
 // some time that day; only those open during the day's hours are kept, so
 // the model never sees a place it could not visit.
 async function openPlaces(
-  days: readonly TripDay[],
+  context: TripContext,
   catalog: CatalogStore,
   run: AgentRun,
 ): Promise<Step<PlaceSummary[]>> {
   const found = new Map<string, PlaceSummary>();
-  for (const day of days) {
+  for (const day of context.days) {
     const call = { tool: "search_places", args: { date: day.date } };
     const searched = await run.callTool(call);
     if (!searched.ok) return searched;
@@ -141,7 +142,19 @@ async function openPlaces(
     for (const place of open) found.set(place.id, place);
   }
   const places = [...found.values()];
-  return { ok: true, value: places };
+  return { ok: true, value: affordablePlaces(places, context, catalog) };
+}
+
+// Without the places one visit to which is already over a member's cap or
+// the budget. Too few left is no reason to stop: the user then sees them all.
+function affordablePlaces(
+  places: PlaceSummary[],
+  context: TripContext,
+  catalog: CatalogStore,
+): PlaceSummary[] {
+  const affordable = places.filter(({ id }) => canAfford(id, context, catalog));
+  if (affordable.length < MIN_PROPOSED) return places;
+  return affordable;
 }
 
 // Our own call cannot have bad arguments, but the result is checked all
