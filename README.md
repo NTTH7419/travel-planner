@@ -166,6 +166,7 @@ Save v1 or the fixed PA#2 tokens.
 | Setting                         | Where it is used | Notes                                                                                              |
 | ------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                  | API              | Secret. The `travel_planner_api` login on Supabase's transaction pooler, without `ssl` parameters. |
+| `OPS_VIEWER_IDS`                | API              | Optional: user ids that may open every run's trace, such as `6,7`. Unset, only its own people.     |
 | `SUPABASE_URL`, `PUBLIC_ORIGIN` | API              | Optional; the defaults are this project's public addresses.                                        |
 
 The web app's Supabase address and publishable key are public, so they are
@@ -190,7 +191,7 @@ the JavaScript a deployment serves.
 ## CI and branch protection
 
 The workflow runs the four checks and a build with the bundle check on every
-pull request, push to `main` and submission tag (`pa2`, `pa3`, `pa4`). The
+pull request, push to `main` and submission tag (`pa2` to `pa5`). The
 eval gate runs on pull requests and the tags only: a merged pull request has
 already passed it. Require the four named CI jobs and `Eval` on `main`
 and require a pull request before merging. Keep direct pushes and force
@@ -302,29 +303,33 @@ pull requests never share the per-minute limit. The three model variables
 come from the repository's Actions secrets. That key belongs to its own
 Google project, separate from the deployment's, so CI and the deployment
 never use up each other's free quota. The free tier allows about 500
-requests a day per project, about 7 Eval runs of about 68 requests; when the
-first CI project ran out mid-run on 2026-12-17, every later request failed,
-and CI moved to a key from a new project.
+requests a day per project, about 9 Eval runs of about 53 requests; when the
+first CI project ran out on 2026-12-17, every later request failed, and CI
+moved to a key from a new project
+([post-mortem](docs/postmortem/2026-12-17-ci-model-quota.md)). The agent
+command now ends with a count of its model calls that failed, with `429`
+apart, so a spent quota names itself in the job's log.
 
 **What one CI run costs, measured.** The CI key's project is used by the
-`Eval` job only. On 2026-12-17 its Google AI Studio usage page
-([screenshot](docs/evidence/pa4-ci-usage.png)) showed 524,254 input tokens,
-232,944 output tokens and 474 requests over 7 complete runs: the red run,
-the green run, three repeated runs, and the runs of two later pull requests.
+`Eval` job only. On 2026-12-17 at 10:34 (UTC+7) its Google AI Studio usage
+page ([screenshot](docs/evidence/pa4-ci-usage.png)) showed 524,254 input
+tokens, 232,944 output tokens and 474 requests, after 9 complete runs: seven
+on pull requests and two on pushes to `main`. In PA#4 we divided by 7 and
+missed the two on `main`; the run history gives 9, and the run logs we kept
+have 52 and 53 model calls each.
 
-|          |  7 runs | Per run (÷ 7) | Per plan (÷ 24) |
+|          |  9 runs | Per run (÷ 9) | Per plan (÷ 24) |
 | -------- | ------: | ------------: | --------------: |
-| In       | 524,254 |      ≈ 74,900 |         ≈ 3,120 |
-| Out      | 232,944 |      ≈ 33,300 |         ≈ 1,390 |
-| Requests |     474 |          ≈ 68 |           ≈ 2.8 |
+| In       | 524,254 |      ≈ 58,250 |         ≈ 2,430 |
+| Out      | 232,944 |      ≈ 25,900 |         ≈ 1,080 |
+| Requests |     474 |          ≈ 53 |           ≈ 2.2 |
 
 - **On our free tier:** 0 VND per run.
-- **At the paid price:** 74,900 × $0.30 / 1M + 33,300 × $2.50 / 1M = $0.0225 +
-  $0.0832 ≈ **$0.106 per run**, about 2,750 VND at 26,000 VND per dollar.
+- **At the paid price:** 58,250 × $0.30 / 1M + 25,900 × $2.50 / 1M = $0.0175 +
+  $0.0647 ≈ **$0.082 per run**, about 2,140 VND at 26,000 VND per dollar.
 
-The tokens per plan match the PA#3 measurement (_What one plan costs_,
-above). The same page showed about 35 answers of `503` (the model overloaded)
-and no `429`: the pacing keeps the job under the per-minute limit.
+The same page showed about 35 answers of `503` (the model overloaded) and no
+`429`: the pacing keeps the job under the per-minute limit.
 
 ### The held-out run
 
