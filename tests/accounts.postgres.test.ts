@@ -85,6 +85,41 @@ async function start() {
 accountsSuite("accounts on PostgreSQL", start);
 
 describe("signing in on PostgreSQL", () => {
+  it("reads the operator's assignments with a read-only API login", async () => {
+    const { app } = await start();
+    const read = async (token: string) => {
+      const response = await app.inject({
+        url: "/v1/me/role",
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json().role;
+    };
+    try {
+      expect(await read("user-2")).toBe("member");
+      expect(await read("user-1")).toBe("member");
+      await session.execute("RESET ROLE");
+      await session.execute(`INSERT INTO travel_planner.account_roles (user_id, role)
+        SELECT id, CASE WHEN auth_subject = '00000000-0000-4000-8000-000000000001' THEN 'admin' ELSE 'business' END
+        FROM travel_planner.users`);
+      await session.execute(`SET ROLE ${API_ROLE}`);
+      expect(await read("user-1")).toBe("admin");
+      expect(await read("user-2")).toBe("business");
+      expect(await read("user-3")).toBe("member");
+      for (const statement of [
+        "INSERT INTO travel_planner.account_roles VALUES (3, 'admin')",
+        "UPDATE travel_planner.account_roles SET role = 'admin'",
+        "DELETE FROM travel_planner.account_roles",
+      ]) {
+        await expect(session.execute(statement)).rejects.toThrow(
+          "permission denied",
+        );
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   it("creates one user for a new account, however many requests arrive", async () => {
     const { app } = await start();
     const read = () =>

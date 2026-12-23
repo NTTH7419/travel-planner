@@ -7,3 +7,4 @@
 *.yaml text eol=lf
 *.tsx text eol=lf
 *.css text eol=lf
+migrations/005_account_roles.sql text eol=lf

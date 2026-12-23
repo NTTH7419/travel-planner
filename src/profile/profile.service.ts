@@ -19,6 +19,10 @@ export class ProfileService {
     return profile;
   }
 
+  async role(userId: number) {
+    return { role: await this.profiles.roleOf(userId) };
+  }
+
   async update(userId: number, readBody: ReadBody): Promise<Profile> {
     const body = readBody();
     const releaseId = await this.release();

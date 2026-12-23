@@ -9,6 +9,8 @@ import {
   shortText,
 } from "../shared/input.js";
 
+export type AccountRole = "member" | "business" | "admin";
+
 export interface Profile {
   readonly id: number;
   readonly displayName: string;
