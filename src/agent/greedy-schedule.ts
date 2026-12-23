@@ -6,7 +6,6 @@
 // are visited follows the model's order. Pinned places are chosen first, and
 // a kept place only gets in when the plan still fits with every pin.
 
-import type { CatalogMenuItem } from "../places/catalog.model.js";
 import type { CatalogStore } from "../places/catalog.store.js";
 import { isOpenThroughout } from "../places/opening-hours.js";
 import { minuteOf, weekdayOf } from "../planning/clock.js";
@@ -14,6 +13,7 @@ import type { PlanStop } from "../planning/plan.schema.js";
 import { validatePlan } from "../planning/validator.js";
 import type { TripContext, TripDay } from "../trips/trip.context.js";
 import type { WeatherForecast } from "../weather/weather.model.js";
+import { usualItemAt } from "./usual-item.js";
 
 export interface GreedyInput {
   readonly context: TripContext;
@@ -97,7 +97,7 @@ function dayPlan(
   for (const placeId of placeIds) {
     const visit = earliestVisit(day, leaving, placeId, input.catalog);
     if (!visit) return null;
-    const items = cheapestItemFor(placeId, input);
+    const items = itemsFor(placeId, input);
     const stop = { date: day.date, place: placeId, ...visit, items };
     stops.push(stop);
     leaving = { place: placeId, at: minuteOf(visit.end) };
@@ -134,35 +134,13 @@ function earliestVisit(
   return null;
 }
 
-// The cheapest item on the menu, once for every member. Every member needs
-// an item at every stop, even where entry is free. A tie goes to the lower
-// item id, so the same input always gives the same plan.
-function cheapestItemFor(placeId: string, input: GreedyInput) {
-  const menu = input.catalog.menuForPlace(placeId);
-  const choices = mainItemsOf(menu);
-  const sorted = [...choices].sort(cheaperFirst);
-  const cheapest = sorted[0];
-  if (!cheapest) return [];
+// The usual item of the place, once for every member. Every member needs an
+// item at every stop, even where entry is free.
+function itemsFor(placeId: string, input: GreedyInput) {
+  const usual = usualItemAt(placeId, input.catalog);
+  if (!usual) return [];
   const everyone = input.context.participants.map(({ alias }) => alias);
-  return [{ item: cheapest.id, qty: 1, for: everyone }];
-}
-
-// A service such as motorbike parking or a camera fee is what you pay on
-// top of a visit, not the visit: nobody goes to a pho shop for the parking.
-// A place whose menu has only services, such as a workshop, keeps them.
-function mainItemsOf(
-  menu: readonly CatalogMenuItem[],
-): readonly CatalogMenuItem[] {
-  const main = menu.filter(({ kind }) => kind !== "service");
-  if (main.length === 0) return menu;
-  return main;
-}
-
-// Prices are only compared, never added: money is compute_cost's job.
-function cheaperFirst(left: CatalogMenuItem, right: CatalogMenuItem): number {
-  if (left.priceVnd < right.priceVnd) return -1;
-  if (left.priceVnd > right.priceVnd) return 1;
-  return left.id.localeCompare(right.id);
+  return [{ item: usual.id, qty: 1, for: everyone }];
 }
 
 // The same rules as Save: hours, travel, rain, caps and the group total. A

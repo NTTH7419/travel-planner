@@ -4,6 +4,7 @@ import {
   greedySchedule,
   type GreedyInput,
 } from "../src/agent/greedy-schedule.js";
+import { usualItemAt } from "../src/agent/usual-item.js";
 import { loadCatalogFiles } from "../src/places/catalog.loader.js";
 import { CatalogStore } from "../src/places/catalog.store.js";
 import { computeCost } from "../src/planning/cost.js";
@@ -66,6 +67,10 @@ const SHORT_DAY: TripContext = {
   days: [{ ...FAKE_CONTEXT.days[0]!, endTime: "11:00" }],
 };
 
+function itemOf(placeId: string, itemId: string) {
+  return catalog.menuForPlace(placeId).find(({ id }) => id === itemId)!;
+}
+
 describe("greedySchedule", () => {
   it("makes a plan that follows every rule, as eval.mjs agrees", () => {
     const stops = stopsOf(schedule());
@@ -123,28 +128,49 @@ describe("greedySchedule", () => {
     expect(placesOf(stops)).not.toContain("p054");
   });
 
-  it("gives every member the cheapest item that is not a service", () => {
+  it("gives every member the same one item at every stop", () => {
     const stops = stopsOf(schedule());
     for (const stop of stops) {
-      const prices = catalog
-        .menuForPlace(stop.place)
-        .filter(({ kind }) => kind !== "service")
-        .map((item) => item.priceVnd);
-      const lowest = Math.min(...prices);
       expect(stop.items).toHaveLength(1);
       const [line] = stop.items;
-      expect(catalog.priceOf(stop.place, line!.item)).toBe(lowest);
-      expect(line!.for).toEqual(["m1", "m2", "m3"]);
+      expect(line).toMatchObject({ qty: 1, for: ["m1", "m2", "m3"] });
+      const item = itemOf(stop.place, line!.item);
+      expect(item.kind).not.toBe("service");
     }
+  });
+
+  it("buys the adult ticket wherever one is sold, not a child's", () => {
+    const museum = stopsOf(schedule({ order: ["p003"], ranking: ["p003"] }));
+    const ticket = itemOf("p003", museum[0]!.items[0]!.item);
+    expect(ticket).toMatchObject({ kind: "ticket", priceVnd: 60_000 });
+  });
+
+  it("orders the adult buffet where no ticket is sold", () => {
+    expect(usualItemAt("p045", catalog)?.priceVnd).toBe(439_000);
   });
 
   it("orders pho at a pho shop, not the 5,000 VND parking", () => {
     const stops = stopsOf(schedule({ order: ["p095"], ranking: ["p095"] }));
-    const [line] = stops[0]!.items;
-    const item = catalog
-      .menuForPlace("p095")
-      .find(({ id }) => id === line!.item);
-    expect(item!.kind).toBe("food");
+    const item = itemOf("p095", stops[0]!.items[0]!.item);
+    expect(item.kind).toBe("food");
+  });
+
+  it("orders the cheapest food at a restaurant, not iced tea", () => {
+    const stops = stopsOf(schedule({ order: ["p121"], ranking: ["p121"] }));
+    const item = itemOf("p121", stops[0]!.items[0]!.item);
+    const food = catalog
+      .menuForPlace("p121")
+      .filter(({ kind }) => kind === "food")
+      .map(({ priceVnd }) => priceVnd);
+    expect(item).toMatchObject({
+      kind: "food",
+      priceVnd: Math.min(...food),
+    });
+  });
+
+  it("still orders a drink at a cafe", () => {
+    const stops = stopsOf(schedule({ order: ["p138"], ranking: ["p138"] }));
+    expect(itemOf("p138", stops[0]!.items[0]!.item).kind).toBe("drink");
   });
 
   it("stays under a low cap by leaving places out", () => {

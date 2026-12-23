@@ -307,6 +307,27 @@ describe("propose", () => {
     expect(result.warning.code).toBe("time-limit");
   });
 
+  it("never offers a place one visit to which is over a member's cap", async () => {
+    // Bao tang Pho is 750,000 VND for an adult; the lowest cap is 200,000.
+    const context: TripContext = {
+      ...FAKE_CONTEXT,
+      participants: FAKE_CONTEXT.participants.map((member) => ({
+        ...member,
+        interests: catalog.place("p006")!.interests,
+      })),
+    };
+    const rich: TripContext = {
+      ...context,
+      budget: { mode: "individual", amountVnd: 5_000_000 },
+    };
+    const offered = async (trip: TripContext) => {
+      const { model } = await proposeWith([scoreTheFirstEight], trip);
+      return promptData(model.requests[0]!).places.map(({ id }) => id);
+    };
+    expect(await offered(rich)).toContain("p006");
+    expect(await offered(context)).not.toContain("p006");
+  });
+
   it("stops when the run is taken over", async () => {
     const { result, model } = await proposeWith(
       [scoreTheFirstEight],
