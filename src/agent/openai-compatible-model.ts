@@ -95,12 +95,15 @@ export class OpenAiCompatibleModel implements ModelClient {
   async complete(
     request: ModelRequest,
     signal: AbortSignal,
+    onSend?: () => void,
   ): Promise<ModelAnswer> {
+    onSend?.();
     let sent = await this.sendTimed(request, signal);
     for (let send = 2; send <= this.retries.sends; send += 1) {
       if (!worthRetrying(sent)) break;
       const wait = retryWaitMs(sent, this.retries.minWaitMs);
       await sleep(wait, signal);
+      onSend?.();
       sent = await this.sendTimed(request, signal);
     }
     return answerOf(sent);

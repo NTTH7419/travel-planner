@@ -9,6 +9,7 @@ import {
   ScrollRestoration,
 } from "react-router";
 import type { Route } from "./+types/root";
+import { Version } from "./components/version";
 import "./app.css";
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -32,6 +33,7 @@ export function Layout({ children }: { children: ReactNode }) {
           contributors. Photos from{" "}
           <a href="https://commons.wikimedia.org">Wikimedia Commons</a>. Weather
           by <a href="https://open-meteo.com">Open-Meteo</a>.
+          <Version />
         </footer>
         <ScrollRestoration />
         <Scripts />

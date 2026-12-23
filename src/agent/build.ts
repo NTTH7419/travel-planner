@@ -137,6 +137,10 @@ async function scheduleAndRepair(
     if (draft.violations.length === 0) return finish(draft, null, input, run);
     const limit = run.startRepair();
     if (limit) return finishWithBest(drafts, limit, input, run);
+    const round = run.counters().repairRounds;
+    const codes = draft.violations.map(({ code }) => code);
+    const kept = await run.note("repair-round", { round, codes });
+    if (!kept) return run.stopped(TAKEN_OVER);
     order = repairedOrder(order, draft.violations, confirmed.ranking);
   }
 }

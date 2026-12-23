@@ -23,7 +23,12 @@ export class FakeModel implements ModelClient {
     this.answers = [...answers];
   }
 
-  complete(request: ModelRequest, signal: AbortSignal): Promise<ModelAnswer> {
+  complete(
+    request: ModelRequest,
+    signal: AbortSignal,
+    onSend?: () => void,
+  ): Promise<ModelAnswer> {
+    onSend?.();
     this.requests.push(request);
     const answer = this.answers.shift();
     if (answer === undefined) {

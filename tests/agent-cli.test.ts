@@ -3,7 +3,7 @@
 // network and no real model.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -106,6 +106,33 @@ describe("runRequests", () => {
       expect(run.status).toBe(0);
     });
   }, 60_000);
+});
+
+describe("the count of model calls", () => {
+  it("tells a spent quota from an overloaded provider", async () => {
+    await withTempDirAsync(async (outDir) => {
+      const [firstRequest] = readFileSync(devRequests, "utf8").split("\n");
+      const requestsPath = join(outDir, "one.jsonl");
+      writeFileSync(requestsPath, `${firstRequest}\n`);
+      const model = new FakeModel([
+        new Error("the model provider answered 503: high demand"),
+        new Error("rate limited by the model provider (429)"),
+        new Error("rate limited by the model provider (429)"),
+      ]);
+      const summary = await runRequests({
+        dataDir: publishedData,
+        requestsPath,
+        outDir,
+        model,
+      });
+      expect(summary.plans).toBe(0);
+      expect(summary.modelCalls).toEqual({
+        total: 3,
+        rateLimited: 2,
+        otherFailures: 1,
+      });
+    });
+  });
 });
 
 // A temporary directory for async work, removed once the work has ended.

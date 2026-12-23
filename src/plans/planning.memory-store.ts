@@ -13,6 +13,7 @@ import type {
   ProposalContent,
   RequestSnapshot,
   RunCounters,
+  RunOutcome,
   RunStatus,
   Selection,
 } from "./planning.model.js";
@@ -21,6 +22,7 @@ import {
   type PlanningStore,
   type RunEvent,
   type RunLease,
+  type StoredEvent,
 } from "./planning.store.js";
 
 const NO_COUNTERS: RunCounters = { toolCalls: 0, repairRounds: 0, activeMs: 0 };
@@ -40,10 +42,22 @@ interface StoredPlan {
   readonly groupId: number | null;
 }
 
+function withoutRequest(run: PlanningRun): RunOutcome {
+  return {
+    id: run.id,
+    status: run.status,
+    counters: run.counters,
+    proposalId: run.proposalId,
+    planId: run.planId,
+    warning: run.warning,
+    createdAt: run.createdAt,
+  };
+}
+
 export class MemoryPlanningStore implements PlanningStore {
   private readonly runs = new Map<number, PlanningRun>();
   private readonly leases = new Map<number, StoredLease>();
-  private readonly events = new Map<number, RunEvent[]>();
+  private readonly events = new Map<number, StoredEvent[]>();
   private readonly proposals = new Map<number, Proposal>();
   private readonly plans = new Map<number, StoredPlan>();
 
@@ -97,8 +111,13 @@ export class MemoryPlanningStore implements PlanningStore {
   ): Promise<boolean> {
     if (!this.holds(lease)) return false;
     this.raise(lease.run.id, counters);
-    this.events.get(lease.run.id)?.push(event);
+    await this.note(lease.run.id, event);
     return true;
+  }
+
+  async note(runId: number, event: RunEvent): Promise<void> {
+    const at = this.now().toISOString();
+    this.events.get(runId)?.push(withoutPrompt({ ...event, runId, at }));
   }
 
   async completeProposal(
@@ -221,6 +240,29 @@ export class MemoryPlanningStore implements PlanningStore {
     ).length;
   }
 
+  async outcomesSince(since: string): Promise<RunOutcome[]> {
+    const from = Date.parse(since);
+    const recent = [...this.runs.values()].filter(
+      (run) => Date.parse(run.createdAt) >= from,
+    );
+    return recent.map((run) => this.outcome(run));
+  }
+
+  async outcomeOf(runId: number): Promise<RunOutcome | undefined> {
+    const run = this.runs.get(runId);
+    return run && this.outcome(run);
+  }
+
+  async eventsOf(runId: number): Promise<StoredEvent[]> {
+    return [...(this.events.get(runId) ?? [])];
+  }
+
+  async eventsSince(since: string): Promise<StoredEvent[]> {
+    const from = Date.parse(since);
+    const events = [...this.events.values()].flat();
+    return events.filter(({ at }) => Date.parse(at) >= from);
+  }
+
   async getRun(id: number): Promise<PlanningRun | undefined> {
     return this.runs.get(id);
   }
@@ -270,6 +312,13 @@ export class MemoryPlanningStore implements PlanningStore {
     return { run, ...stored };
   }
 
+  private outcome(run: PlanningRun): RunOutcome {
+    const outcome = withoutRequest(run);
+    const dead = WORKING.includes(run.status) && !this.leaseIsLive(run.id);
+    if (!dead) return outcome;
+    return { ...outcome, status: "interrupted", warning: LEASE_LOST };
+  }
+
   private leaseIsLive(runId: number): boolean {
     const lease = this.leases.get(runId);
     return lease !== undefined && Date.parse(lease.expiresAt) > +this.now();
@@ -302,4 +351,12 @@ export class MemoryPlanningStore implements PlanningStore {
     this.runs.set(runId, run);
     return run;
   }
+}
+
+// What PostgreSQL leaves out of the read, so both stores answer the same.
+function withoutPrompt(event: StoredEvent): StoredEvent {
+  const payload = { ...(event.payload as Record<string, unknown>) };
+  delete payload.userPrompt;
+  delete payload.result;
+  return { ...event, payload };
 }

@@ -4,6 +4,8 @@
 import type { FastifyInstance } from "fastify";
 import type { Agent } from "./agent/agent.js";
 import type { Authenticate } from "./auth/authenticate.js";
+import { observabilityRoutes } from "./observability/observability.routes.js";
+import { ObservabilityService } from "./observability/observability.service.js";
 import { groupRoutes } from "./groups/group.routes.js";
 import { GroupService } from "./groups/group.service.js";
 import type { GroupStore } from "./groups/group.store.js";
@@ -42,6 +44,7 @@ export interface PlanningDeps {
   catalog: CatalogStore; // the trip's pinned release, for line prices
   weather: WeatherSource; // Save loads a fresh forecast every time
   runsPerDay: number;
+  opsViewerIds: ReadonlySet<number>; // may read every trace
 }
 
 export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
@@ -67,17 +70,25 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
 
   if (deps.planning) {
     const { store, agent, catalog, weather, runsPerDay } = deps.planning;
-    app.register(planningRoutes, {
+    const planningService = new PlanningService({
+      planning: store,
+      agent,
+      catalog,
+      tripService,
+      trips: deps.trips,
+      groups: deps.groups,
+      weather,
+      runsPerDay,
+    });
+    app.register(planningRoutes, { authenticate, service: planningService });
+    app.register(observabilityRoutes, {
+      prefix,
       authenticate,
-      service: new PlanningService({
+      service: new ObservabilityService({
         planning: store,
-        agent,
-        catalog,
-        tripService,
-        trips: deps.trips,
-        groups: deps.groups,
-        weather,
-        runsPerDay,
+        planningService,
+        opsViewerIds: deps.planning.opsViewerIds,
+        now: deps.now,
       }),
     });
   }

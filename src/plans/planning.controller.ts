@@ -29,6 +29,11 @@ export class PlanningController {
     return body;
   };
 
+  forecast = async (request: WithId<"tripId">) => {
+    const userId = await this.user(request);
+    return this.deps.service.forecast(userId, idFrom(request.params.tripId));
+  };
+
   getRun = async (request: WithId<"runId">) => {
     const userId = await this.user(request);
     return this.deps.service.getRun(userId, idFrom(request.params.runId));

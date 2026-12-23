@@ -29,5 +29,11 @@ export interface ModelClient {
   readonly name: string; // written to the run log, such as "gemini-x-flash"
   // It must stop when the signal aborts at the deadline; RunLimits drops a
   // late answer either way.
-  complete(request: ModelRequest, signal: AbortSignal): Promise<ModelAnswer>;
+  // It calls onSend before each request it sends, retries included: every one
+  // counts against the daily quota, even in a call that is cut off.
+  complete(
+    request: ModelRequest,
+    signal: AbortSignal,
+    onSend?: () => void,
+  ): Promise<ModelAnswer>;
 }

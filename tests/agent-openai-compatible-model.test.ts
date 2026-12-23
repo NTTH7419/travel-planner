@@ -218,6 +218,17 @@ describe("OpenAiCompatibleModel", () => {
     expect(sent).toHaveLength(3);
   });
 
+  it("reports every request as it is sent, even when the call fails", async () => {
+    const { fetchFn } = fakeFetch([overloaded(), "hang", overloaded()]);
+    const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);
+    let sends = 0;
+    const onSend = () => {
+      sends += 1;
+    };
+    await expect(model.complete(REQUEST, signal, onSend)).rejects.toThrow();
+    expect(sends).toBe(3);
+  });
+
   it("says so when the last send timed out", async () => {
     const { fetchFn } = fakeFetch(["hang", "hang", "hang"]);
     const model = new OpenAiCompatibleModel(SETTINGS, fetchFn, QUICK);

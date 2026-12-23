@@ -31,7 +31,9 @@ export function openMeteoWeather(fetchFn: typeof fetch = fetch): WeatherSource {
       const url = forecastUrl(asOf);
       const hourly = await fetchHourly(fetchFn, url);
       const days = toDays(hourly);
-      return forecastFor(days, asOf, dates);
+      const forecast = forecastFor(days, asOf, dates);
+      // A holiday is known long before the 7-day forecast reaches it.
+      return { ...forecast, holiday: fixedHoliday };
     },
   };
 }

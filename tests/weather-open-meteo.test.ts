@@ -65,6 +65,15 @@ describe("openMeteoWeather", () => {
     expect(forecast.holiday("2027-01-01")).toBe("New Year's Day");
   });
 
+  it("knows a holiday before the 7-day forecast reaches it", async () => {
+    const { fetchFn } = fakeFetch(json(answer("2026-12-23")));
+    const forecast = await openMeteoWeather(fetchFn).load("2026-12-23", [
+      "2027-01-01",
+    ]);
+    expect(forecast.holiday("2027-01-01")).toBe("New Year's Day");
+    expect(forecast.rainChance("2027-01-01", 9)).toBeNull();
+  });
+
   it("refuses an answer that stops before a requested date", async () => {
     const { fetchFn } = fakeFetch(json(answer("2026-12-14", 6)));
     const source = openMeteoWeather(fetchFn);

@@ -58,6 +58,13 @@ async function main(): Promise<number> {
   console.log(
     `${summary.plans} of ${summary.requests} requests produced a plan, with model ${model.name}`,
   );
+  const { total, rateLimited, otherFailures } = summary.modelCalls;
+  console.log(
+    `${total} model calls: ${rateLimited} rate limited (429), ${otherFailures} failed otherwise`,
+  );
+  if (rateLimited > 0) {
+    console.log("the model quota may have run out: check it before a re-run");
+  }
   if (summary.failed.length === 0) return 0;
   console.log(`no plan for: ${summary.failed.join(", ")} (see run-log.jsonl)`);
   return 1;

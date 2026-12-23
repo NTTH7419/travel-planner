@@ -32,6 +32,7 @@ export class PacedModel implements ModelClient {
   async complete(
     request: ModelRequest,
     signal: AbortSignal,
+    onSend?: () => void,
   ): Promise<ModelAnswer> {
     const now = this.timer.now();
     const start = Math.max(now, this.nextStart);
@@ -40,6 +41,6 @@ export class PacedModel implements ModelClient {
     this.nextStart = start + this.gapMs;
     const wait = start - now;
     if (wait > 0) await this.timer.sleep(wait, signal);
-    return this.inner.complete(request, signal);
+    return this.inner.complete(request, signal, onSend);
   }
 }

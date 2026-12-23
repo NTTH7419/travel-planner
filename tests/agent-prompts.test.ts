@@ -31,6 +31,25 @@ describe("scoringRequest", () => {
     ]);
   });
 
+  it("names a public holiday on its day only", () => {
+    const newYear = { ...DAYS[0]!, date: "2027-01-01" };
+    const holidayOn = (date: string) =>
+      date === "2027-01-01" ? "New Year's Day" : null;
+    const days = [...DAYS, newYear];
+    const request = scoringRequest(days, [], PLACES, holidayOn);
+    const data = JSON.parse(request.userPrompt) as { days: unknown[] };
+    expect(data.days).toEqual([
+      { date: "2026-12-15", from: "09:00", to: "20:00" },
+      {
+        date: "2027-01-01",
+        from: "09:00",
+        to: "20:00",
+        publicHoliday: "New Year's Day",
+      },
+    ]);
+    expect(request.systemPrompt).toContain('"publicHoliday"');
+  });
+
   it("keeps at most 10 interests of at most 60 characters", () => {
     const long = "x".repeat(5_000);
     const many = Array.from({ length: 50 }, () => long);

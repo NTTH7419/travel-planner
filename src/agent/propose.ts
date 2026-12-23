@@ -16,6 +16,7 @@ import type {
   TripDay,
   TripParticipant,
 } from "../trips/trip.context.js";
+import type { WeatherForecast } from "../weather/weather.model.js";
 import type { AgentProposal, AgentStopped } from "./agent.js";
 import { AgentRun, type Step } from "./agent-run.js";
 import {
@@ -25,6 +26,7 @@ import {
 } from "./answers.js";
 import type { ToolResult } from "./limited-toolbox.js";
 import { MAX_REPAIR_ROUNDS, MAX_TOOL_CALLS } from "./limits.js";
+import type { ModelRequest } from "./model.js";
 import {
   type MemberInterests,
   type PlaceSummary,
@@ -39,6 +41,7 @@ const TOO_FEW_PLACES = {
 export async function propose(
   context: TripContext,
   catalog: CatalogStore,
+  forecast: WeatherForecast,
   run: AgentRun,
 ): Promise<AgentProposal | AgentStopped> {
   const profiles = await memberProfiles(context, run);
@@ -48,7 +51,15 @@ export async function propose(
   if (!found.ok) return run.stopped(found.warning);
   const places = found.value;
   if (places.length < MIN_PROPOSED) return run.stopped(TOO_FEW_PLACES);
-  const scored = await scoredPlaces(context.days, members, places, run);
+  const holidayOn = (date: string) => forecast.holiday(date);
+  const request = scoringRequest(context.days, members, places, holidayOn);
+  const scored = await scoredPlaces(
+    request,
+    context.days,
+    members,
+    places,
+    run,
+  );
   if (!scored.ok) return run.stopped(scored.warning);
   const content = proposalOf(scored.value);
   const counters = run.counters();
@@ -156,12 +167,12 @@ function isOpenDuring(
 }
 
 async function scoredPlaces(
+  request: ModelRequest,
   days: readonly TripDay[],
   members: readonly MemberInterests[],
   places: readonly PlaceSummary[],
   run: AgentRun,
 ): Promise<Step<ScoringAnswer>> {
-  const request = scoringRequest(days, members, places);
   const placeIds = places.map(({ id }) => id);
   const aliases = members.map(({ alias }) => alias);
   const scope = { placeIds, aliases, days };

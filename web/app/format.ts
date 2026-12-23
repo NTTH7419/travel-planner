@@ -4,6 +4,15 @@ export function money(amount: number | null): string {
   return amount === null ? "No cap" : `${dong.format(amount)} ₫`;
 }
 
+// Model prices are fractions of a cent.
+export function usd(amount: number): string {
+  return `$${amount.toFixed(4)}`;
+}
+
+export function percent(share: number | null): string {
+  return share === null ? "No data" : `${Math.round(share * 1000) / 10}%`;
+}
+
 export function dates(trip: { startsOn: string; endsOn: string }): string {
   return trip.startsOn === trip.endsOn
     ? trip.startsOn

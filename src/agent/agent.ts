@@ -83,7 +83,7 @@ export function createAgent(dependencies: AgentDependencies): Agent {
       const forecast = await forecastFor(context);
       const phase = { catalog, forecast, model, clock };
       const run = new AgentRun(context, NO_COUNTERS, phase, record);
-      return propose(context, catalog, run);
+      return propose(context, catalog, forecast, run);
     },
     async build(context, proposal, counters, record) {
       const forecast = await forecastFor(context);
