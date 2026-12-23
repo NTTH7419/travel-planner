@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { expectProblem, savePlan } from "./helpers.js";
 
 describe("the signed-in account's role", () => {
   let server: ReturnType<typeof createApp>;
@@ -51,4 +52,13 @@ describe("the signed-in account's role", () => {
     const response = await server.inject({ url: "/v1/me/role", headers });
     expect(response.json()).toEqual({ role: "member" });
   });
+
+  it.each(["user-4", "user-5"])(
+    "keeps %s outside the fixed PA2 Save v1 accounts",
+    async (token) => {
+      const response = await savePlan(server, { token });
+      expectProblem(response, "unauthenticated");
+      expect(response.headers["www-authenticate"]).toBe("Bearer");
+    },
+  );
 });

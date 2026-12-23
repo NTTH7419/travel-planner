@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { createAgent, type Agent } from "./agent/agent.js";
 import { OfflineModel } from "./agent/offline-model.js";
 import { registerApi } from "./api.js";
-import { seedTokens } from "./auth/auth.tokens.js";
+import { seedAccountTokens, seedTokens } from "./auth/auth.tokens.js";
 import { seededTokens } from "./auth/authenticate.js";
 import { seedGroups } from "./groups/group.store.js";
 import { seedLegacyGroups } from "./groups/legacy-group.store.js";
@@ -46,7 +46,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
   const now = options.now ?? (() => new Date());
   const profiles = seedProfiles();
   registerApi(app, {
-    authenticate: seededTokens(seedTokens()),
+    authenticate: seededTokens(seedAccountTokens()),
     releases: new FileReleaseStore(),
     places: new FilePlaceCatalog(),
     profiles,

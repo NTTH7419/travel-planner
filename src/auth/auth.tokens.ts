@@ -8,9 +8,12 @@ export function seedTokens(): TokenStore {
     ["user-1", 1],
     ["user-2", 2],
     ["user-3", 3],
-    ["user-4", 4],
-    ["user-5", 5],
   ]);
+}
+
+// The product API has two extra accounts for its PA5 community features.
+export function seedAccountTokens(): TokenStore {
+  return new Map([...seedTokens(), ["user-4", 4], ["user-5", 5]]);
 }
 
 // Returns the caller's user id, or undefined when the Authorization header is
