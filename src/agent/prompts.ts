@@ -39,7 +39,7 @@ You receive the trip days, each member's interests by alias, and places that are
 
 First, sketch each day as a few blocks of time inside its hours, such as a museum in the morning and lunch at noon. Name each block's activity in a few words, at most ${MAX_ACTIVITY} characters. The sketch is a suggestion; exact times are worked out later.
 
-Then choose the ${MIN_PROPOSED} to ${MAX_PROPOSED} places that suit the group best, best first. For each chosen place, give every member a score from 0 to 10 for how well it suits their interests, and a reason of one short sentence, at most ${MAX_REASON} characters. Prefer places a member has not visited. Use only place ids from the list.
+Then choose the ${MIN_PROPOSED} to ${MAX_PROPOSED} places that suit the group best, best first. For each chosen place, give every member a score from 0 to 10 for how well it suits their interests, and a reason of one short sentence, at most ${MAX_REASON} characters. Prefer places a member has not visited. A day with a "publicHoliday" is crowded and festive: prefer places that suit it, and name the holiday in that day's sketch. Use only place ids from the list.
 
 ${DATA_NOT_INSTRUCTIONS}
 
@@ -59,8 +59,9 @@ export function scoringRequest(
   days: readonly TripDay[],
   members: readonly MemberInterests[],
   places: readonly PlaceSummary[],
+  holidayOn: (date: string) => string | null = () => null,
 ): ModelRequest {
-  const tripDays = days.map(dayHours);
+  const tripDays = days.map((day) => withHoliday(day, holidayOn));
   const shortMembers = members.map(withShortInterests);
   const data = { days: tripDays, members: shortMembers, places };
   const userPrompt = JSON.stringify(data);
@@ -94,6 +95,14 @@ function withShortInterests(member: MemberInterests): MemberInterests {
 // The start place is a departure, not a visit, so the model does not see it.
 function dayHours(day: TripDay) {
   return { date: day.date, from: day.startTime, to: day.endTime };
+}
+
+// Named only on a holiday, so an ordinary day's prompt stays as it was.
+function withHoliday(day: TripDay, holidayOn: (date: string) => string | null) {
+  const hours = dayHours(day);
+  const publicHoliday = holidayOn(day.date);
+  if (publicHoliday === null) return hours;
+  return { ...hours, publicHoliday };
 }
 
 function withSketch(day: TripDay, dayFrame: readonly DayFrame[]) {

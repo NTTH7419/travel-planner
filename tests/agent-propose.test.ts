@@ -294,8 +294,13 @@ describe("propose", () => {
         return 89_950;
       },
     };
-    const { result } = await proposeWith(["hang"], FAKE_CONTEXT, {
+    const { result, events } = await proposeWith(["hang"], FAKE_CONTEXT, {
       clock: lateClock,
+    });
+    // The request was sent, so it counts against the quota all the same.
+    expect(events.at(-1)).toMatchObject({
+      type: "model-call",
+      payload: { sends: 1 },
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;

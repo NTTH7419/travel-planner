@@ -3,22 +3,25 @@ import places from "virtual:place-names";
 import {
   api,
   load,
+  loadForecast,
   submit,
   type Profile,
   type Proposal,
   type Trip,
 } from "../api";
+import { DayConditions } from "../components/day-conditions";
 import { Problem } from "../components/problem";
 import { tripBody, TripForm } from "../components/trip-form";
 import { dates, money } from "../format";
 import type { Route } from "./+types/trip";
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
+  const forecast = loadForecast(params.tripId);
   const [me, trip] = await Promise.all([
     load<Profile>("/v1/me"),
     load<Trip>(`/v1/trips/${params.tripId}`),
   ]);
-  return { me, trip };
+  return { me, trip, forecast };
 }
 
 export async function clientAction({
@@ -45,7 +48,7 @@ export default function TripPage({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { me, trip } = loaderData;
+  const { me, trip, forecast } = loaderData;
   const nameOf = (id: string) =>
     places.find((place) => place.id === id)?.name ?? id;
 
@@ -68,6 +71,8 @@ export default function TripPage({
           </li>
         ))}
       </ul>
+      <h2>Weather and holidays</h2>
+      <DayConditions forecast={forecast} />
       <section>
         <h2>Plan with the agent</h2>
         <p>

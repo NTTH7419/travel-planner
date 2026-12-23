@@ -13,6 +13,7 @@ export const planningRoutes: FastifyPluginAsync<
   const planning = new PlanningController(deps);
 
   app.post("/v1/trips/:tripId/runs", planning.startRun);
+  app.get("/v1/trips/:tripId/forecast", planning.forecast);
   app.get("/v1/runs/:runId", planning.getRun);
   app.get("/v1/proposals/:proposalId", planning.getProposal);
   app.post("/v1/proposals/:proposalId/confirm", planning.confirm);

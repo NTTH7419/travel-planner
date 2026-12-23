@@ -18,6 +18,7 @@ import {
 } from "./auth/supabase.js";
 import { pooledDatabase, type Database } from "./database/database.js";
 import { PostgresGroupStore } from "./groups/group.postgres.js";
+import { viewerIdsFrom } from "./observability/observability.service.js";
 import { PostgresPlaceCatalog } from "./places/place-catalog.postgres.js";
 import { PostgresReleaseStore } from "./places/release.postgres.js";
 import { publishedCatalog } from "./places/published-catalog.js";
@@ -91,6 +92,7 @@ export function createDeployedApp(
       catalog,
       weather,
       runsPerDay: Number(env.RUNS_PER_DAY ?? "") || 10,
+      opsViewerIds: viewerIdsFrom(env.OPS_VIEWER_IDS),
     },
   });
   return app;

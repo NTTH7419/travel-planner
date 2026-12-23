@@ -90,11 +90,15 @@ export class AgentRun {
   // A tool call, made by code in the fallback order. It is counted and
   // logged exactly like a call the model would make.
   async callTool(call: ToolCall): Promise<Step<ToolResult>> {
+    const { clock } = this.dependencies;
+    const startedAt = clock.now();
     const called = await this.tools.call(call);
     if (!called.ok) return called;
     const line = this.tools.log.at(-1)!;
     const seq = this.earlierCalls + line.seq;
-    const payload = { ...line, seq, result: called.result };
+    const { result } = called;
+    const durationMs = clock.now() - startedAt;
+    const payload = { ...line, seq, durationMs, accepted: result.ok, result };
     const kept = await this.note("tool-call", payload);
     if (!kept) return { ok: false, warning: TAKEN_OVER };
     return { ok: true, value: called.result };
@@ -130,19 +134,35 @@ export class AgentRun {
     request: ModelRequest,
     attempt: number,
   ): Promise<Step<string | null>> {
-    const { model } = this.dependencies;
+    const { model, clock } = this.dependencies;
+    const startedAt = clock.now();
+    let sends = 0;
+    const onSend = () => {
+      sends += 1;
+    };
     const timed = await this.limits.withinDeadline((signal) =>
-      model.complete(request, signal).catch(failedCall),
+      model.complete(request, signal, onSend).catch(failedCall),
     );
-    if (!timed.ok) return timed;
+    const durationMs = clock.now() - startedAt;
+    if (!timed.ok) {
+      // Cut off by the 90 seconds: without this line the trace would end
+      // before the call that used them up.
+      const answer = `call failed: ${timed.warning.detail}`;
+      const name = model.name;
+      const cutOff = { model: name, attempt, durationMs, answer, sends };
+      await this.note("model-call", cutOff);
+      return timed;
+    }
     const answer = timed.value;
     const payload = {
       model: model.name,
       attempt,
+      durationMs,
       userPrompt: request.userPrompt,
       answer: answerText(answer),
       finishReason: finishReasonOf(answer),
       usage: usageOf(answer),
+      sends,
     };
     const kept = await this.note("model-call", payload);
     if (!kept) return { ok: false, warning: TAKEN_OVER };

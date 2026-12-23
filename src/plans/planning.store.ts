@@ -15,6 +15,7 @@ import type {
   RequestSnapshot,
   ProposalContent,
   RunCounters,
+  RunOutcome,
   Selection,
 } from "./planning.model.js";
 
@@ -30,6 +31,13 @@ export interface RunEvent {
   readonly type: string;
   readonly activeMs: number;
   readonly payload: unknown; // no names, email addresses or secrets
+}
+
+// An event as it was kept. Prompts are left out: nothing that reads the run
+// log back has a use for them.
+export interface StoredEvent extends RunEvent {
+  readonly runId: number;
+  readonly at: string;
 }
 
 export type { Page, PageRequest };
@@ -60,6 +68,9 @@ export interface PlanningStore {
     counters: RunCounters,
     event: RunEvent,
   ): Promise<boolean>;
+  // Stores an event of a run nobody is working on, such as the validator at
+  // Save. It needs no lease and never changes the run.
+  note(runId: number, event: RunEvent): Promise<void>;
   completeProposal(
     lease: RunLease,
     counters: RunCounters,
@@ -87,6 +98,17 @@ export interface PlanningStore {
   // Runs the owner started at or after `since`, an ISO instant, for the
   // daily limit. Interrupted runs count too.
   countRunsSince(ownerId: number, since: string): Promise<number>;
+
+  // How the runs started at or after `since` went, oldest first. A working
+  // run whose lease expired reads as interrupted: its request crashed, and
+  // nothing else marks it until its owner comes back.
+  outcomesSince(since: string): Promise<RunOutcome[]>;
+  // One run read the same way.
+  outcomeOf(runId: number): Promise<RunOutcome | undefined>;
+  // The events of one run, or of every run since an ISO instant, in the
+  // order they happened within each run.
+  eventsOf(runId: number): Promise<StoredEvent[]>;
+  eventsSince(since: string): Promise<StoredEvent[]>;
 
   getRun(id: number): Promise<PlanningRun | undefined>;
   getProposal(id: number): Promise<Proposal | undefined>;

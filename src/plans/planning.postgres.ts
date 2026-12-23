@@ -15,6 +15,7 @@ import type {
   ProposalContent,
   RequestSnapshot,
   RunCounters,
+  RunOutcome,
   RunStatus,
   Selection,
 } from "./planning.model.js";
@@ -23,6 +24,7 @@ import {
   type PlanningStore,
   type RunEvent,
   type RunLease,
+  type StoredEvent,
 } from "./planning.store.js";
 
 const NO_COUNTERS: RunCounters = { toolCalls: 0, repairRounds: 0, activeMs: 0 };
@@ -39,11 +41,21 @@ interface RunRow {
   lease_expires_at: Date | string | null;
 }
 
+interface EventRow {
+  run_id: number;
+  recorded_at: Date | string;
+  event: RunEvent;
+}
+
 interface StoredRun {
   readonly run: PlanningRun;
   readonly token: string | null;
   readonly expiresAt: number | null;
 }
+
+// Without the request behind the run, which is most of its size.
+const SELECT_OUTCOMES = `SELECT id, body - 'identity' - 'context' AS body,
+  lease_token, lease_expires_at FROM travel_planner.planning_runs`;
 
 export class PostgresPlanningStore implements PlanningStore {
   constructor(
@@ -122,13 +134,21 @@ export class PostgresPlanningStore implements PlanningStore {
       const stored = await this.held(db, lease);
       if (!stored) return false;
       await this.write(db, raised(stored.run, counters), keep(stored));
-      await db.query(
-        `INSERT INTO travel_planner.planning_run_events (run_id, recorded_at, event)
-         VALUES ($1, $2, $3)`,
-        [lease.run.id, this.now().toISOString(), JSON.stringify(event)],
-      );
+      await this.insertEvent(db, lease.run.id, event);
       return true;
     });
+  }
+
+  note(runId: number, event: RunEvent): Promise<void> {
+    return this.db.use((db) => this.insertEvent(db, runId, event));
+  }
+
+  private async insertEvent(db: SqlSession, runId: number, event: RunEvent) {
+    await db.query(
+      `INSERT INTO travel_planner.planning_run_events (run_id, recorded_at, event)
+       VALUES ($1, $2, $3)`,
+      [runId, this.now().toISOString(), JSON.stringify(event)],
+    );
   }
 
   completeProposal(
@@ -277,6 +297,66 @@ export class PostgresPlanningStore implements PlanningStore {
         [ownerId, since],
       );
       return Number(rows[0]!.total);
+    });
+  }
+
+  outcomesSince(since: string): Promise<RunOutcome[]> {
+    return this.db.use(async (db) => {
+      const { rows } = await db.query<RunRow>(
+        `${SELECT_OUTCOMES} WHERE created_at >= $1 ORDER BY id`,
+        [since],
+      );
+      return rows.map((row) => this.outcome(row));
+    });
+  }
+
+  outcomeOf(runId: number): Promise<RunOutcome | undefined> {
+    return this.db.use(async (db) => {
+      const { rows } = await db.query<RunRow>(
+        `${SELECT_OUTCOMES} WHERE id = $1`,
+        [runId],
+      );
+      return rows[0] && this.outcome(rows[0]);
+    });
+  }
+
+  private outcome(row: RunRow): RunOutcome {
+    const stored = storedOf(row);
+    const outcome: RunOutcome = stored.run;
+    const dead = WORKING.includes(outcome.status) && !this.isLive(stored);
+    if (!dead) return outcome;
+    return { ...outcome, status: "interrupted", warning: LEASE_LOST };
+  }
+
+  eventsOf(runId: number): Promise<StoredEvent[]> {
+    return this.events("run_id = $1", runId);
+  }
+
+  eventsSince(since: string): Promise<StoredEvent[]> {
+    return this.events("recorded_at >= $1", since);
+  }
+
+  // Prompts and tool results are most of an event's size, so they stay in
+  // the database. ctid breaks a tie between two events of one millisecond:
+  // rows are only ever added.
+  private events(
+    where: "run_id = $1" | "recorded_at >= $1",
+    value: number | string,
+  ): Promise<StoredEvent[]> {
+    return this.db.use(async (db) => {
+      const { rows } = await db.query<EventRow>(
+        `SELECT run_id, recorded_at,
+           event #- '{payload,userPrompt}' #- '{payload,result}' AS event
+         FROM travel_planner.planning_run_events
+         WHERE ${where}
+         ORDER BY run_id, recorded_at, (event->>'activeMs')::numeric, ctid`,
+        [value],
+      );
+      return rows.map((row) => ({
+        ...row.event,
+        runId: row.run_id,
+        at: new Date(row.recorded_at).toISOString(),
+      }));
     });
   }
 

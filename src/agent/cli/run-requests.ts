@@ -41,6 +41,16 @@ export interface RunSummary {
   readonly requests: number;
   readonly plans: number;
   readonly failed: readonly string[]; // request ids, or line numbers
+  readonly modelCalls: ModelCallCounts;
+}
+
+// Why model calls failed, so a red run says whether the quota, the provider
+// or our own agent is to blame. On 2026-12-17 nothing did, and a quota that
+// had run out looked like a bug for 20 minutes.
+export interface ModelCallCounts {
+  total: number;
+  rateLimited: number; // 429: the quota, or too many calls in a minute
+  otherFailures: number; // overloaded, timed out or refused
 }
 
 interface OutputFiles {
@@ -54,6 +64,7 @@ export async function runRequests(options: RunOptions): Promise<RunSummary> {
   const agent = agentFor(options);
   const lines = requestLines(options.requestsPath);
   const failed: string[] = [];
+  const modelCalls = { total: 0, rateLimited: 0, otherFailures: 0 };
   let plans = 0;
   for (const [index, text] of lines.entries()) {
     const label = `line ${index + 1}`;
@@ -65,11 +76,15 @@ export async function runRequests(options: RunOptions): Promise<RunSummary> {
     }
     const requestId = parsed.request.id;
     const context = contextOf(parsed.request);
-    const planned = await planRequest(agent, requestId, context, files);
+    const record = recorderFor(requestId, files, modelCalls);
+    const planned = await planRequest(agent, requestId, context, {
+      files,
+      record,
+    });
     if (planned) plans += 1;
     else failed.push(requestId);
   }
-  return { requests: lines.length, plans, failed };
+  return { requests: lines.length, plans, failed, modelCalls };
 }
 
 function startOutput(outDir: string): OutputFiles {
@@ -102,9 +117,9 @@ async function planRequest(
   agent: Agent,
   requestId: string,
   context: TripContext,
-  files: OutputFiles,
+  output: { files: OutputFiles; record: RecordEvent },
 ): Promise<boolean> {
-  const record = recorderFor(requestId, files);
+  const { files, record } = output;
   try {
     const proposed = await agent.propose(context, record);
     if (!proposed.ok) return failure(requestId, "propose", proposed, files);
@@ -132,15 +147,28 @@ async function planRequest(
 
 // Every event goes to the run log; a tool call also goes to the tool log,
 // with its arguments exactly as they were sent.
-function recorderFor(requestId: string, files: OutputFiles): RecordEvent {
+function recorderFor(
+  requestId: string,
+  files: OutputFiles,
+  modelCalls: ModelCallCounts,
+): RecordEvent {
   return (_counters, event: RunEvent) => {
     writeLine(files.runLog, { requestId, ...event });
     if (event.type === "tool-call") {
       const { seq, tool, args } = event.payload as ToolCallPayload;
       writeLine(files.toolLog, { requestId, seq, tool, args });
     }
+    if (event.type === "model-call") countModelCall(event, modelCalls);
     return Promise.resolve(true);
   };
+}
+
+function countModelCall(event: RunEvent, counts: ModelCallCounts): void {
+  const { answer } = event.payload as { answer: string };
+  counts.total += 1;
+  if (!answer.startsWith("call failed: ")) return;
+  if (answer.includes("(429)")) counts.rateLimited += 1;
+  else counts.otherFailures += 1;
 }
 
 interface ToolCallPayload {

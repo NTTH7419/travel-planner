@@ -12,6 +12,13 @@ export interface PlanWarning {
   readonly detail: string;
 }
 
+// How a run ends when the caller has used up the day's runs. It did no work,
+// so the SLO and the dashboard leave it out.
+export const QUOTA_REACHED: PlanWarning = {
+  code: "interrupted",
+  detail: "The daily limit of runs was reached.",
+};
+
 // Carried over from proposing to building, and never reset by a retry.
 export interface RunCounters {
   readonly toolCalls: number;
@@ -33,6 +40,9 @@ export interface PlanningRun {
   readonly warning: PlanWarning | null;
   readonly createdAt: string;
 }
+
+// How a run went, without the request behind it: enough to count and time it.
+export type RunOutcome = Omit<PlanningRun, "identity" | "context">;
 
 export type Selection = "keep" | "pin" | "remove";
 

@@ -1,6 +1,7 @@
 // Calls our API as the signed-in user and reads its problem details.
 
 import { data } from "react-router";
+import type { Forecast } from "./components/day-conditions";
 import { accessToken, signOut, toSignIn } from "./session";
 
 export interface Profile {
@@ -120,6 +121,12 @@ export async function load<T>(path: string): Promise<T> {
       throw data(error.problem.message, { status: error.status });
     throw error;
   }
+}
+
+// Pages show this once it arrives and never wait for it; without a forecast
+// they say so. Any real problem with the trip shows through its own request.
+export function loadForecast(tripId: number | string) {
+  return api<Forecast>(`/v1/trips/${tripId}/forecast`).catch(() => null);
 }
 
 // For forms: a problem stays on the page, next to what the user typed.

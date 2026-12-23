@@ -17,6 +17,7 @@ import { visibleGroup } from "../groups/group.service.js";
 import type { GroupStore } from "../groups/group.store.js";
 import type { CatalogStore } from "../places/catalog.store.js";
 import { computeCost } from "../planning/cost.js";
+import { RAIN_ABOVE } from "../planning/rules/rain.js";
 import { validatePlan, type Violation } from "../planning/validator.js";
 import { fingerprint, IdempotencyStore } from "../shared/idempotency.js";
 import { pageFrom, type ReadBody } from "../shared/input.js";
@@ -30,14 +31,22 @@ import {
 } from "../trips/trip.context.js";
 import type { TripService } from "../trips/trip.service.js";
 import type { TripStore } from "../trips/trip.store.js";
-import { WeatherUnavailableError } from "../weather/weather.forecast.js";
-import type { WeatherSource } from "../weather/weather.model.js";
+import {
+  isInWindow,
+  WeatherUnavailableError,
+} from "../weather/weather.forecast.js";
 import type {
-  PlanningRun,
-  PlanV2,
-  PlanWarning,
-  Proposal,
-  RequestSnapshot,
+  WeatherForecast,
+  WeatherSource,
+} from "../weather/weather.model.js";
+import {
+  QUOTA_REACHED,
+  type PlanningRun,
+  type PlanV2,
+  type PlanWarning,
+  type Proposal,
+  type RequestSnapshot,
+  type RunCounters,
 } from "./planning.model.js";
 import type { PlanningStore, RunLease } from "./planning.store.js";
 import {
@@ -68,9 +77,9 @@ export interface SaveCommand {
   readonly readBody: ReadBody;
 }
 
-const QUOTA_REACHED: PlanWarning = {
+const NO_FORECAST: PlanWarning = {
   code: "interrupted",
-  detail: "The daily limit of runs was reached.",
+  detail: "The forecast could not be loaded.",
 };
 const FAILED: PlanWarning = {
   code: "interrupted",
@@ -111,22 +120,19 @@ export class PlanningService {
     const request = readSaveRequest(body, participants);
     const { context } = await this.requireFresh(userId, run.identity);
 
-    const dates = context.days.map(({ date }) => date);
-    let forecast;
-    try {
-      forecast = await this.deps.weather.load(context.asOf, dates);
-    } catch (error) {
-      if (!(error instanceof WeatherUnavailableError)) throw error;
-      throw new ProblemError(
-        "weather-unavailable",
-        "The forecast for this trip cannot be loaded",
-      );
-    }
+    const forecast = await this.forecastOf(context);
     const { catalog } = this.deps;
+    const startedAt = performance.now();
     const violations: (FieldError & Partial<Pick<Violation, "alias">>)[] = [
       ...selectionViolations(proposal, request.stops),
       ...validatePlan(request.planStops, context, catalog, forecast),
     ];
+    await this.note(run, "save-validated", {
+      planId: plan.id,
+      ok: violations.length === 0,
+      codes: violations.map(({ code }) => code),
+      durationMs: performance.now() - startedAt,
+    });
     if (violations.length > 0) {
       throw new ProblemError(
         "plan-rejected",
@@ -155,6 +161,10 @@ export class PlanningService {
     );
     if (!saved) throw new Error("The plan disappeared");
     this.savedKeys.remember(userId, key, print, saved);
+    await this.note(run, "plan-saved", {
+      planId: saved.id,
+      detail: `Plan ${saved.id}, revision ${saved.revision}`,
+    });
     return { replayed: false, plan: saved };
   }
 
@@ -178,12 +188,14 @@ export class PlanningService {
         lease.run.counters,
         QUOTA_REACHED,
       );
+      await this.note(lease.run, "run-interrupted", QUOTA_REACHED);
       throw new ProblemError(
         "run-quota-exceeded",
         `At most ${this.deps.runsPerDay} runs a day`,
       );
     }
 
+    await this.note(lease.run, "run-started", { detail: `Trip ${tripId}` });
     const result = await this.work(lease, (record) =>
       this.deps.agent.propose(context, record),
     );
@@ -194,6 +206,9 @@ export class PlanningService {
     );
     if (!proposal) throw interrupted();
     const run = await this.runOf(proposal.runId);
+    await this.note(run, "proposal-ready", {
+      detail: `${proposal.places.length} places proposed`,
+    });
     return {
       run: runView(run),
       proposal: proposalView(proposal, identity.participants),
@@ -228,7 +243,12 @@ export class PlanningService {
       proposal.id,
       choices,
     );
-    if (confirmed) return view(confirmed);
+    if (confirmed) {
+      await this.note(run, "proposal-confirmed", {
+        detail: choiceCounts(confirmed),
+      });
+      return view(confirmed);
+    }
     // Confirmed by a parallel request in the meantime.
     const latest = await this.deps.planning.getProposal(proposal.id);
     if (latest && sameChoices(latest, choices)) return view(latest);
@@ -252,6 +272,7 @@ export class PlanningService {
     const lease = await this.deps.planning.startBuild(run.id);
     if (!lease) throw inProgress();
 
+    await this.note(lease.run, "build-started", {});
     const result = await this.work(lease, (record) =>
       this.deps.agent.build(run.context, proposal, lease.run.counters, record),
     );
@@ -266,6 +287,11 @@ export class PlanningService {
       content,
     );
     if (!plan) throw interrupted();
+    const limit = plan.warning === null ? "" : `. ${plan.warning.detail}`;
+    await this.note(run, "draft-ready", {
+      planId: plan.id,
+      detail: `Private draft ${plan.id}${limit}`,
+    });
     return {
       created: true,
       body: await this.withPlan(await this.runOf(run.id)),
@@ -279,6 +305,30 @@ export class PlanningService {
         : await this.deps.planning.getPlan(planId);
     if (plan && (await this.canSeePlan(userId, plan))) return plan;
     throw new ProblemError("not-found", "No such plan");
+  }
+
+  // Whoever can see the run's plan can read its log, so after Save the group
+  // can; before that only the owner.
+  async canSeeRun(userId: number, run: PlanningRun): Promise<boolean> {
+    if (await this.isOwner(userId, run.identity)) return true;
+    if (run.planId === null) return false;
+    const plan = await this.deps.planning.getPlan(run.planId);
+    return plan !== undefined && this.canSeePlan(userId, plan);
+  }
+
+  // What the validator and the agent know about the trip's days, so the user
+  // can see why an outdoor place was left out.
+  async forecast(userId: number, tripId: number | undefined) {
+    const input = await this.deps.tripService.runInput(userId, tripId);
+    const { context } = input;
+    const forecast = await this.forecastOf(context);
+    const days = context.days.map(({ date }) => ({
+      date,
+      holiday: forecast.holiday(date),
+      inForecast: isInWindow(date, context.asOf),
+      rainyHours: rainyHours(forecast, date),
+    }));
+    return { days };
   }
 
   async listOwn(userId: number, query: unknown) {
@@ -319,20 +369,17 @@ export class PlanningService {
       const latest = await this.deps.planning.getRun(lease.run.id);
       const counters = latest?.counters ?? lease.run.counters;
       if (error instanceof WeatherUnavailableError) {
-        await this.deps.planning.interrupt(lease, counters, {
-          code: "interrupted",
-          detail: "The forecast could not be loaded.",
-        });
+        await this.interrupt(lease, counters, NO_FORECAST);
         throw new ProblemError(
           "weather-unavailable",
           "The forecast for this trip cannot be loaded",
         );
       }
-      await this.deps.planning.interrupt(lease, counters, FAILED);
+      await this.interrupt(lease, counters, FAILED);
       throw error;
     }
     if (result.ok) return result;
-    await this.deps.planning.interrupt(lease, result.counters, result.warning);
+    await this.interrupt(lease, result.counters, result.warning);
     if (result.warning === NO_USABLE_ANSWER) {
       throw new ProblemError(
         "model-unavailable",
@@ -340,6 +387,43 @@ export class PlanningService {
       );
     }
     throw interrupted();
+  }
+
+  private async interrupt(
+    lease: RunLease,
+    counters: RunCounters,
+    warning: PlanWarning,
+  ) {
+    // Refused when another request took the run over: that one is still
+    // working, so the log must not say the run ended.
+    const ended = await this.deps.planning.interrupt(lease, counters, warning);
+    if (ended) await this.note(lease.run, "run-interrupted", warning);
+  }
+
+  // Adds a line to the run's log. A line that cannot be written never fails
+  // the request it describes; the server's own log says it was lost.
+  private async note(run: PlanningRun, type: string, payload: object) {
+    const event = { type, activeMs: run.counters.activeMs, payload };
+    try {
+      await this.deps.planning.note(run.id, event);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "unknown error";
+      const line = { level: "error", service: "api", id: run.id, type, reason };
+      console.error(JSON.stringify(line));
+    }
+  }
+
+  private async forecastOf(context: TripContext): Promise<WeatherForecast> {
+    const dates = context.days.map(({ date }) => date);
+    try {
+      return await this.deps.weather.load(context.asOf, dates);
+    } catch (error) {
+      if (!(error instanceof WeatherUnavailableError)) throw error;
+      throw new ProblemError(
+        "weather-unavailable",
+        "The forecast for this trip cannot be loaded",
+      );
+    }
   }
 
   private async withPlan(run: PlanningRun) {
@@ -412,6 +496,20 @@ export class PlanningService {
     }
     return input;
   }
+}
+
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
+
+function rainyHours(forecast: WeatherForecast, date: string): number[] {
+  return HOURS.filter(
+    (hour) => (forecast.rainChance(date, hour) ?? 0) > RAIN_ABOVE,
+  );
+}
+
+function choiceCounts({ places }: Proposal): string {
+  const count = (choice: string) =>
+    places.filter(({ selection }) => selection === choice).length;
+  return `${count("keep")} kept, ${count("pin")} pinned, ${count("remove")} removed`;
 }
 
 function inProgress(): ProblemError {

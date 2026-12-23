@@ -258,6 +258,76 @@ export function planningStoreSuite(
       });
     });
 
+    describe("reading the run log back", () => {
+      const event = (type: string, payload: unknown = {}) => ({
+        type,
+        activeMs: 0,
+        payload,
+      });
+
+      it("keeps notes and recorded events together, in order", async () => {
+        const lease = await started();
+        const { id } = lease.run;
+        await store.note(id, event("run-started"));
+        await store.record(lease, PROPOSED, EVENT);
+        await store.interrupt(lease, PROPOSED, TIME_LIMIT);
+        test.setNow(LATER);
+        await store.note(id, event("run-interrupted"));
+
+        const events = await store.eventsOf(id);
+
+        expect(events.map(({ type, at }) => [type, at])).toEqual([
+          ["run-started", NOW],
+          ["tool-call", NOW],
+          ["run-interrupted", LATER],
+        ]);
+        expect(events.every(({ runId }) => runId === id)).toBe(true);
+        expect((await store.getRun(id))?.status).toBe("interrupted");
+      });
+
+      it("leaves out prompts and tool results", async () => {
+        const lease = await started();
+        const payload = { userPrompt: "secret", result: "big", answer: "{}" };
+        await store.note(lease.run.id, event("model-call", payload));
+
+        const [read] = await store.eventsOf(lease.run.id);
+
+        expect(read?.payload).toEqual({ answer: "{}" });
+      });
+
+      it("gives only the events and runs asked for", async () => {
+        const first = await started();
+        await store.note(first.run.id, event("run-started"));
+        test.setNow(LATER);
+        const second = await started({ ...IDENTITY, ownerId: 2 });
+
+        expect(await store.eventsOf(second.run.id)).toEqual([]);
+        expect(await store.eventsSince(LATER)).toEqual([]);
+        await store.note(first.run.id, event("plan-saved"));
+        const late = await store.eventsSince(LATER);
+        expect(late.map(({ type }) => type)).toEqual(["plan-saved"]);
+        const recent = await store.outcomesSince(LATER);
+        const { identity, context, ...outcome } = second.run;
+        expect([identity.ownerId, context]).toEqual([2, CONTEXT]);
+        expect(recent).toEqual([outcome]);
+        expect(await store.outcomesSince(NOW)).toHaveLength(2);
+      });
+
+      it("reads a run whose request died as interrupted, once its lease ends", async () => {
+        await started();
+        const [working] = await store.outcomesSince(NOW);
+        expect(working?.status).toBe("proposing");
+
+        test.setNow(LATER);
+
+        const [dead] = await store.outcomesSince(NOW);
+        expect(dead?.status).toBe("interrupted");
+        expect(dead?.warning?.code).toBe("interrupted");
+        expect(await store.outcomeOf(dead!.id)).toEqual(dead);
+        expect(await store.outcomeOf(9_999)).toBeUndefined();
+      });
+    });
+
     describe("proposing", () => {
       it("stores the proposal and moves the run to proposed", async () => {
         const { lease, proposal } = await proposed();

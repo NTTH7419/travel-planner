@@ -10,3 +10,5 @@ coverage/
 .vercel/
 # The key for the markers' held-out run: attached to the submission, never committed.
 marking.env
+# Accounts for the markers: in the submission zip, never committed.
+ACCESS.md

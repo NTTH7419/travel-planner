@@ -36,6 +36,8 @@ export interface AppOptions {
   agent?: Agent;
   // Runs one user may start on one local date. Defaults to 10.
   runsPerDay?: number;
+  // Users who may read every trace and the dashboard. Defaults to nobody.
+  opsViewerIds?: readonly number[];
 }
 
 export function createApp(options: AppOptions = {}): FastifyInstance {
@@ -64,6 +66,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
       catalog: publishedCatalog(),
       weather: fileWeather(PUBLISHED_DATA),
       runsPerDay: options.runsPerDay ?? 10,
+      opsViewerIds: new Set(options.opsViewerIds),
     },
   });
 

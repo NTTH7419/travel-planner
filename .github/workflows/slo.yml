@@ -1,0 +1,67 @@
+# The alert on the service level objective in PA5.md: 90% of plans returned
+# within 60 seconds of agent time, over 7 days. It asks the deployment every
+# 15 minutes. A breach opens one issue, which GitHub sends to everyone
+# watching the repository, and the first healthy check closes it. The issues
+# with the label slo-alert are the alert history.
+#
+# GitHub may start a scheduled run some minutes late when it is busy.
+name: SLO alert
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      within_seconds:
+        description: Rehearse with a tighter limit, in seconds (1 to 60)
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: slo-alert
+
+jobs:
+  check:
+    name: Check the SLO
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://travelplanner-fit.vercel.app
+      WITHIN: ${{ inputs.within_seconds }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Ask the deployment
+        shell: bash
+        run: |
+          node scripts/check-slo.ts --url "$SITE" ${WITHIN:+--within-seconds "$WITHIN"} | tee report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Raise the alert
+        if: failure()
+        run: |
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          printf '\n[The check that raised this](%s)\n' "$RUN_URL" >> report.md
+          gh label create slo-alert --color B3261E --description "The SLO was breached" --force
+          open=$(gh issue list --label slo-alert --state open --json number --jq '.[0].number // empty')
+          if [ -z "$open" ]; then
+            gh issue create --title "SLO alert: plans are late or failing" --label slo-alert --body-file report.md
+          else
+            echo "Issue $open is already open."
+          fi
+      - name: Close it once healthy
+        if: success()
+        run: |
+          # Too few runs to judge is not healthy: leave an open alert open.
+          grep -q 'Status: \*\*ok\*\*' report.md || exit 0
+          printf '\nHealthy again: [check](%s)\n' "$RUN_URL" >> report.md
+          for issue in $(gh issue list --label slo-alert --state open --json number --jq '.[].number'); do
+            gh issue comment "$issue" --body-file report.md
+            gh issue close "$issue"
+          done

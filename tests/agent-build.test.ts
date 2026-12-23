@@ -241,6 +241,11 @@ describe("build", () => {
       ({ tool }) => tool === "validate_plan",
     );
     expect(checks).toHaveLength(3); // the draft and two repairs
+    const repairs = events.filter(({ type }) => type === "repair-round");
+    expect(repairs.map(({ payload }) => payload)).toEqual([
+      { round: 1, codes: ["empty-day"] },
+      { round: 2, codes: ["empty-day"] },
+    ]);
     expect(result.stops.length).toBeGreaterThan(0);
   });
 
