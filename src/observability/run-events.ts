@@ -5,6 +5,7 @@
 // Nothing personal gets past this file: prompts, answers, interests and
 // scores are not copied, and free text goes through safeText.
 
+import { INVALID_ANSWER, type MatchEvent } from "../companions/match-scorer.js";
 import type { StoredEvent } from "../plans/planning.store.js";
 
 export interface ModelUse {
@@ -16,7 +17,7 @@ export interface ModelUse {
 }
 
 export interface RunLogEvent {
-  readonly runId: number;
+  readonly runId: number | null; // null for a companion match score
   readonly at: string;
   readonly type: string;
   readonly durationMs: number | null;
@@ -74,6 +75,38 @@ export function readEvent(event: StoredEvent): RunLogEvent {
     default:
       return { ...base, detail: textOf(payload.detail) };
   }
+}
+
+// A match score uses the same model key as a run, so the dashboard counts its
+// call too: one model call, and a refused answer when the schema refused it.
+export function readMatchEvent({ at, payload }: MatchEvent): RunLogEvent[] {
+  const { model: name, requests, problem = "" } = payload;
+  const refused = problem === INVALID_ANSWER;
+  const base = { runId: null, at, name, codes: [] };
+  const call: RunLogEvent = {
+    ...base,
+    type: "model-call",
+    durationMs: payload.seconds * 1_000,
+    ok: problem === "" || refused,
+    detail: safeText(problem),
+    model: {
+      name,
+      promptTokens: payload.promptTokens,
+      completionTokens: payload.completionTokens,
+      finishReason: null,
+      requests,
+    },
+  };
+  if (!refused) return [call];
+  const refusal: RunLogEvent = {
+    ...base,
+    type: "answer-refused",
+    durationMs: null,
+    ok: null,
+    detail: problem,
+    model: null,
+  };
+  return [call, refusal];
 }
 
 // Runs from before PA#5 did not store `accepted`. Their calls came from code

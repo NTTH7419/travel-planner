@@ -30,34 +30,46 @@ The names are in the [README](README.md#deployment); no value is in git.
 
 **Going back to the previous release.**
 
-1. In Vercel, open the project's **Deployments**, choose the previous
-   production deployment and press **Instant Rollback**.
+1. In Vercel, open the project's **Deployments**, open the previous
+   **Production** deployment and press **Instant Rollback**. The dialog must
+   name that deployment's commit: started from elsewhere, it once showed an
+   empty target.
 2. Run `npm run check:deployment -- --url https://travelplanner-fit.vercel.app --revision <commit>`
    with that release's commit.
 3. Revert the change on `main` through a pull request, so the next deployment
    does not bring it back.
+4. Once `main` is fixed, press **Undo Rollback**, or promote the newest
+   production deployment. After a rollback, Vercel does not put new deployments
+   on the public address until then.
 
 Database migrations are not undone by a rollback: they only add, so the
 previous release still works.
 
-**Rehearsal:** _to be done once on the deployment; output added here._
+**Rehearsal:** done once on the deployment on 2026-12-24 (UTC+7), with nothing
+broken. `check:deployment` passed all 7 checks each time.
+
+| Checked at | Live commit                     | State           |
+| ---------- | ------------------------------- | --------------- |
+| 00:11      | `98415a6`, #35                  | before          |
+| 00:20      | `5da2662`, #33, dashboard works | rolled back     |
+| 00:25      | `98415a6`, #35                  | rollback undone |
 
 ## 2. The rest of the scope
 
 The product owners posted no cut that we know of, so all ten parts count.
 
-| Part                    | Where on the deployment |
-| ----------------------- | ----------------------- |
-| 1. Places               | _role B_                |
-| 2. Accounts             | _role B_                |
-| 3. Your places          | _role B_                |
-| 4. Groups               | _role B_                |
-| 5. Weather and holidays | below                   |
-| 6. Both modes           | _role A_                |
-| 7. Editing together     | _role A_                |
-| 8. Report a problem     | _role A_                |
-| 9. Posts                | _role B_                |
-| 10. Travel companions   | _role B_                |
+| Part                    | Where on the deployment                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Places               | **Places**, then any place: description, photos with their credits, map, menu with prices                                                                     |
+| 2. Accounts             | Sign in, then your name in the menu: interests and account role                                                                                               |
+| 3. Your places          | A place's page: want to go, check in, review. A review before the check-in is refused. **Your places** has the list and the map of visits                     |
+| 4. Groups               | **Groups and trips**, then a group: invite link, group total; each member sets their own cap                                                                  |
+| 5. Weather and holidays | below                                                                                                                                                         |
+| 6. Both modes           | A trip's page: ask the agent, or plan by hand with the same data and validator ([contract](docs/contract/schedules.md))                                       |
+| 7. Editing together     | A saved plan opened by two members: the second Save is refused and shows both versions                                                                        |
+| 8. Report a problem     | A saved plan: report a stop; the list of reports links to the run's trace                                                                                     |
+| 9. Posts                | **Community**: moments by members; promotions by the business account, hidden until an admin approves them; likes and comments                                |
+| 10. Travel companions   | **Companions**: opt in with two accounts, get the AI match score, report, block. The admin account sees the reports ([contract](docs/contract/companions.md)) |
 
 **Weather and holidays.** A trip's page and its proposal list each day's public
 holiday and the hours with more than a 60% chance of rain, from Open-Meteo.
@@ -106,10 +118,12 @@ daily quota refused, or that still waits for the user, does not count. Fewer
 than 3 runs are not judged.
 
 [slo.yml](.github/workflows/slo.yml) asks
-[/v1/slo](https://travelplanner-fit.vercel.app/v1/slo) every 15 minutes. A
-breach, or a site that does not answer, opens a GitHub issue, which notifies
-everyone watching the repository; the next healthy check closes it. GitHub may
-start a scheduled check late when it is busy.
+[/v1/slo](https://travelplanner-fit.vercel.app/v1/slo) on a timer, or when we
+start it by hand. A breach, or a site that does not answer, opens a GitHub
+issue, which notifies everyone watching the repository; the next healthy check
+closes it. The timer is set to every 15 minutes, but GitHub drops many scheduled
+runs: on December 24 it started only at 03:37, 07:57 and 14:21 (UTC+7) by the
+evening. So expect an alert within hours, not minutes.
 
 **When it fired:** 2026-12-23 at 15:30:06 UTC (22:30 in Vietnam), as
 [issue #34](https://github.com/NTTH7419/travel-planner/issues/34), raised by
@@ -118,7 +132,8 @@ and [sent by email](docs/evidence/pa5-slo-alert-email.png) in the same minute. W
 started that check by hand, with the real limit of 60 seconds: the breach is
 real, not a rehearsal. 3 of 6 runs were good. The misses are runs 6, 8 and 10 of
 December 19, 09:10 to 09:16 UTC, which ended after 38 to 40 seconds with no plan;
-the dashboard lists them. The issue closes by itself once 90% of the week's runs
+the dashboard lists them. The timer has since run three times by itself, and each
+check failed on the SLO again. The issue closes by itself once 90% of the week's runs
 are good again.
 
 ### Model spend
@@ -126,7 +141,8 @@ are good again.
 The key has no billing account, so the cap is 0 VND and nothing can be billed.
 The dashboard shows that, the list price of the tokens counted, and the
 requests of the last 24 hours against the free tier's 500 a day, which is what
-can really run out.
+can really run out. Match scores of travel companions use the same key and are
+counted too.
 
 One plan measured on the deployment, run 17 with four members: 2,177 tokens in
 and 1,937 out, $0.0055 at list price, about 140 VND, and 0 VND billed.

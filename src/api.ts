@@ -3,7 +3,12 @@
 
 import type { FastifyInstance } from "fastify";
 import type { Agent } from "./agent/agent.js";
+import type { ModelClient } from "./agent/model.js";
 import type { Authenticate } from "./auth/authenticate.js";
+import { companionRoutes } from "./companions/companion.routes.js";
+import { CompanionService } from "./companions/companion.service.js";
+import type { CompanionStore } from "./companions/companion.store.js";
+import { MatchScorer } from "./companions/match-scorer.js";
 import { observabilityRoutes } from "./observability/observability.routes.js";
 import { ObservabilityService } from "./observability/observability.service.js";
 import { groupRoutes } from "./groups/group.routes.js";
@@ -40,6 +45,8 @@ export interface ApiDeps {
   places: PlaceCatalogStore;
   profiles: ProfileStore;
   posts: PostStore;
+  companions: CompanionStore;
+  matchModel: ModelClient; // scores two people's interests
   groups: GroupStore;
   trips: TripStore;
   visits: VisitStore;
@@ -71,6 +78,17 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     prefix,
     authenticate,
     service: new PostService(deps.posts, deps.profiles, deps.now),
+  });
+  const matchScorer = new MatchScorer(deps.matchModel, deps.now);
+  app.register(companionRoutes, {
+    prefix,
+    authenticate,
+    service: new CompanionService(
+      deps.companions,
+      deps.profiles,
+      matchScorer,
+      deps.now,
+    ),
   });
   app.register(groupRoutes, {
     prefix,
@@ -121,6 +139,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
       service: new ObservabilityService({
         planning: store,
         planningService,
+        companions: deps.companions,
         opsViewerIds,
         now: deps.now,
       }),

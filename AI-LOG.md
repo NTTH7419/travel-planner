@@ -527,3 +527,25 @@
 - **Implementation:** the bearer account role controls moment creation, promotional creation and approval. The feed and direct routes use the same visibility rule. Pending promotions return the same problem as missing posts to unrelated accounts before validating an interaction. The isolated post store is outside the planning context.
 - **Verification:** the HTTP contract cases failed before implementation. The in-memory suite, the deployed-store suite on embedded PostgreSQL and a web run using a fake model passed 11 targeted tests. The existing promotional-post guardrail suite is unchanged.
 - **Deployment:** apply migration 009 after B3 migration 008. Then use the marking business and admin accounts for the pending and approval checks.
+
+## 2026-12-24 — PA#5 B5 travel companions
+
+- **Tool:** Claude Code (Claude Opus 5.6).
+- **Asked for:** build B5 for role B, whose assistant had run out of quota, and put the remaining PA#5 documents in the same pull request, so that CI runs `Eval` once.
+- **Kept:** the user went ahead with the assistant's design: one model call for each pair, on a button, and the score kept until either person's interests change; without the model, the person stays listed with the interests both share, which our code works out.
+- **Changed:** None.
+- **Rejected:** None.
+- **The assistant got wrong, caught by its own code review:** the limit of 20 model calls a day was checked before the call and counted after it, so requests sent together could all pass. A slot is now taken first, under a lock, and a test sends 25 at once. The dashboard also left out the match scores, although they use the same key and the same 500 free requests; it now counts them.
+- **Verification:** the same contract tests run on the in-memory app and on embedded PostgreSQL with the rights of the API login. A headless Chrome went through opt in, score, report, block, unblock and opt out on the in-memory app. No real model was called for a match score before the deployment.
+- **Deployment:** apply migration 010 before merging.
+
+## 2026-12-24 — PA#5 rollback, alert timer and submission documents
+
+- **Tool:** Claude Code (Claude Opus 5.6).
+- **Asked for:** rehearse the rollback once, then finish `PA5.md` and the self-assessment.
+- **Kept:** the rollback steps, rehearsed on the deployment by the teammate with access to Vercel.
+- **Changed:** None.
+- **Rejected:** None.
+- **Caught on the way:** the first rollback dialog showed an empty target, so it was cancelled and started again from the right deployment. `PA5.md` now says to check the commit in the dialog.
+- **The assistant got wrong:** it wrote that the SLO is checked every 15 minutes, because the workflow says so. The list of runs showed GitHub had started it three times in a day. `PA5.md` now gives the real times.
+- **Verification:** `check:deployment` passed its 7 checks before, during and after the rollback.
