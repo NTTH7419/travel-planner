@@ -87,9 +87,12 @@ const MAX_INTERESTS = 10;
 const MAX_INTEREST = 60;
 
 function withShortInterests(member: MemberInterests): MemberInterests {
-  const kept = member.interests.slice(0, MAX_INTERESTS);
-  const interests = kept.map((interest) => interest.slice(0, MAX_INTEREST));
-  return { ...member, interests };
+  return { ...member, interests: shortInterests(member.interests) };
+}
+
+export function shortInterests(interests: readonly string[]): string[] {
+  const kept = interests.slice(0, MAX_INTERESTS);
+  return kept.map((interest) => interest.slice(0, MAX_INTEREST));
 }
 
 // The start place is a departure, not a visit, so the model does not see it.

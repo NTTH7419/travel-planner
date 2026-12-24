@@ -27,6 +27,7 @@ export default function SignedIn({ loaderData }: Route.ComponentProps) {
         <Link to="/places">Places</Link>
         <Link to="/your-places">Your places</Link>
         <Link to="/posts">Community</Link>
+        <Link to="/companions">Companions</Link>
         <Link to="/profile">{loaderData.displayName}</Link>
         <Form method="post" action="/sign-out">
           <button type="submit">Sign out</button>

@@ -16,6 +16,7 @@ import {
   verifiedTokens,
   type VerifyToken,
 } from "./auth/supabase.js";
+import { PostgresCompanionStore } from "./companions/companion.postgres.js";
 import { pooledDatabase, type Database } from "./database/database.js";
 import { PostgresGroupStore } from "./groups/group.postgres.js";
 import { viewerIdsFrom } from "./observability/observability.service.js";
@@ -75,6 +76,7 @@ export function createDeployedApp(
   // Weather from Open-Meteo, chosen here at startup, never by the model.
   const weather = openMeteoWeather();
   const catalog = publishedCatalog();
+  const model = options.model ?? modelFrom(env);
 
   registerApi(app, {
     authenticate: verifiedTokens(verifyToken, profiles),
@@ -83,6 +85,8 @@ export function createDeployedApp(
     profiles,
     visits: new PostgresVisitStore(database),
     posts: new PostgresPostStore(database),
+    companions: new PostgresCompanionStore(database),
+    matchModel: model,
     groups: new PostgresGroupStore(database),
     trips: new PostgresTripStore(database),
     now,
@@ -93,7 +97,7 @@ export function createDeployedApp(
       agent: createAgent({
         catalog,
         weather,
-        model: options.model ?? modelFrom(env),
+        model,
       }),
       catalog,
       weather,

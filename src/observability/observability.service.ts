@@ -1,13 +1,14 @@
 // Reads of the run log: the trace and lines of one run, the dashboard and the
 // SLO. Who may read what is in docs/contract/observability.md, section 2.
 
+import type { CompanionStore } from "../companions/companion.store.js";
 import type { PlanningRun, RunOutcome } from "../plans/planning.model.js";
 import type { PlanningService } from "../plans/planning.service.js";
 import type { PlanningStore } from "../plans/planning.store.js";
 import { idFrom } from "../shared/input.js";
 import { invalid, ProblemError } from "../shared/problem-error.js";
 import { dashboardOf } from "./dashboard.js";
-import { readEvent } from "./run-events.js";
+import { readEvent, readMatchEvent } from "./run-events.js";
 import { ShortCache } from "./short-cache.js";
 import { SLO_SECONDS, sloOf, WINDOW_DAYS } from "./slo.js";
 import { logLinesOf, traceOf } from "./trace.js";
@@ -15,6 +16,7 @@ import { logLinesOf, traceOf } from "./trace.js";
 export interface ObservabilityDeps {
   readonly planning: PlanningStore;
   readonly planningService: PlanningService;
+  readonly companions: Pick<CompanionStore, "eventsSince">;
   readonly opsViewerIds: ReadonlySet<number>;
   readonly now: () => Date;
 }
@@ -56,7 +58,12 @@ export class ObservabilityService {
     const { from, to, runs } = await this.readRecentRuns();
     // By their own time: a run started earlier may have been built today.
     const stored = await this.deps.planning.eventsSince(from.toISOString());
-    return dashboardOf(runs, stored.map(readEvent), from, to);
+    const matches = await this.deps.companions.eventsSince(from);
+    const events = [
+      ...stored.map(readEvent),
+      ...matches.flatMap(readMatchEvent),
+    ];
+    return dashboardOf(runs, events, from, to);
   }
 
   private async readRecentRuns(): Promise<RecentRuns> {
