@@ -5,6 +5,7 @@ import {
   load,
   loadForecast,
   submit,
+  type Plan,
   type Profile,
   type Proposal,
   type Trip,
@@ -36,6 +37,13 @@ export async function clientAction({
     );
     if (started.ok) return redirect(`/proposals/${started.value.proposal.id}`);
     return { ...started, intent: "plan" as const };
+  }
+  if (form.get("intent") === "manual") {
+    const created = await submit(() =>
+      api<Plan>(`/v2/trips/${params.tripId}/plans`, "POST"),
+    );
+    if (created.ok) return redirect(`/plans/${created.value.id}`);
+    return { ...created, intent: "manual" as const };
   }
   const body = tripBody(form);
   const saved = await submit(() =>
@@ -86,6 +94,20 @@ export default function TripPage({
           </button>
         </Form>
         {actionData?.intent === "plan" && actionData.ok === false && (
+          <Problem problem={actionData.problem} />
+        )}
+      </section>
+      <section>
+        <h2>Plan it yourself</h2>
+        <p>
+          Start from an empty schedule and choose the places, times and items.
+          Save applies the same rules, and it stays private until then.
+        </p>
+        <Form method="post">
+          <input type="hidden" name="intent" value="manual" />
+          <button type="submit">Plan it yourself</button>
+        </Form>
+        {actionData?.intent === "manual" && actionData.ok === false && (
           <Problem problem={actionData.problem} />
         )}
       </section>

@@ -20,6 +20,7 @@ export default [
     route("trips/:tripId", "routes/trip.tsx"),
     route("proposals/:proposalId", "routes/proposal.tsx"),
     route("plans/:planId", "routes/plan.tsx"),
+    route("plans/:planId/events", "routes/plan-events.tsx"),
     route("runs/:runId/trace", "routes/trace.tsx"),
   ]),
   route("*", "routes/not-found.tsx"),

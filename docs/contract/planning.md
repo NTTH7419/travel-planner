@@ -40,6 +40,9 @@ confirmedAt}`. Status is `proposed` or `confirmed`.
 draft, `savedAt` and `requestSnapshot` are null. `memberCosts` and `totalVnd`
 come from `compute_cost`.
 
+A plan made by hand has no run or proposal: see
+[schedules](schedules.md#2-manual-mode).
+
 **Warning:** null or `{code, detail}`, with the codes in Save v2.
 
 ## 3. Who sees what
@@ -275,11 +278,13 @@ Answer `200` with the proposal, `status: "confirmed"`, these selections and
     "tripId": 100,
     "ownerId": 1,
     "datasetVersionId": 1,
+    "mode": "agent",
     "proposalId": 1,
     "tripRevision": 2,
     "status": "draft",
     "revision": 0,
     "savedAt": null,
+    "updatedBy": null,
     "requestSnapshot": null,
     "stops": [
       {

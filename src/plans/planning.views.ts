@@ -61,7 +61,7 @@ export function proposalView(
 // The agent's draft, in user ids and UTC, with each line's price read from
 // the catalog. Money comes only from the agent's compute_cost result.
 export function draftContent(
-  draft: AgentDraft,
+  draft: Pick<AgentDraft, "stops" | "cost" | "warning">,
   participants: readonly ParticipantBinding[],
   catalog: CatalogStore,
 ): PlanV2Content {

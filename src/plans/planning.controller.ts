@@ -85,6 +85,21 @@ export class PlanningController {
     return plan;
   };
 
+  createManual = async (request: WithId<"tripId">, reply: FastifyReply) => {
+    const userId = await this.user(request);
+    const plan = await this.deps.service.createManual(
+      userId,
+      idFrom(request.params.tripId),
+    );
+    reply.code(201);
+    return plan;
+  };
+
+  planEvents = async (request: WithId<"planId">) => {
+    const userId = await this.user(request);
+    return this.deps.service.planEvents(userId, idFrom(request.params.planId));
+  };
+
   getPlan = async (request: WithId<"planId">) => {
     const userId = await this.user(request);
     return this.deps.service.getPlan(userId, idFrom(request.params.planId));

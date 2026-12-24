@@ -2,7 +2,7 @@
 // login has. PGlite is an embedded PostgreSQL, so this stays offline.
 
 import { PGlite } from "@electric-sql/pglite";
-import { afterAll, beforeAll } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import {
   transaction,
   type Database,
@@ -46,7 +46,9 @@ planningStoreSuite("planning store on PostgreSQL", async () => {
   await session.execute(
     `RESET ROLE;
      TRUNCATE travel_planner.planning_runs, travel_planner.planning_run_events,
-       travel_planner.planning_proposals, travel_planner.planning_plans
+       travel_planner.planning_proposals, travel_planner.planning_plans,
+       travel_planner.planning_plan_events, travel_planner.planning_save_keys,
+       travel_planner.problem_reports
        RESTART IDENTITY;
      SET ROLE ${API_ROLE};`,
   );
@@ -57,4 +59,18 @@ planningStoreSuite("planning store on PostgreSQL", async () => {
       now = new Date(text);
     },
   };
+});
+
+it("reads a plan stored before PA#5 as the agent's, last saved by its owner", async () => {
+  await session.execute("RESET ROLE");
+  const { rows } = await session.query<{ id: number }>(
+    `INSERT INTO travel_planner.planning_plans (owner_id, status, body)
+     VALUES (7, 'saved', '{"ownerId": 7, "status": "saved"}') RETURNING id`,
+  );
+  const store = new PostgresPlanningStore(database);
+
+  expect(await store.getPlan(rows[0]!.id)).toMatchObject({
+    mode: "agent",
+    updatedBy: 7,
+  });
 });

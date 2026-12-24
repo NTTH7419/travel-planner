@@ -23,6 +23,10 @@ export const PROBLEMS = {
   "proposal-confirmed": { status: 409, title: "Proposal already confirmed" },
   "proposal-not-confirmed": { status: 409, title: "Proposal not confirmed" },
   "stale-context": { status: 409, title: "Planning context changed" },
+  "revision-conflict": {
+    status: 409,
+    title: "Schedule changed by someone else",
+  },
   "run-quota-exceeded": { status: 429, title: "Too many runs" },
   internal: { status: 500, title: "Internal error" },
   "weather-unavailable": { status: 503, title: "Weather unavailable" },

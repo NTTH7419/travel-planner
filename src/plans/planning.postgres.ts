@@ -4,8 +4,15 @@
 
 import { randomUUID } from "node:crypto";
 import type { Database, SqlSession } from "../database/database.js";
+import type { KeyLookup } from "../shared/idempotency.js";
 import { pageOffset, type Page, type PageRequest } from "../shared/input.js";
 import type { RunIdentity, TripContext } from "../trips/trip.context.js";
+import {
+  storedEvent,
+  type PlanEvent,
+  type StoredPlanEvent,
+} from "./plan-events.js";
+import { draftPlan, emptyContent, savedPlan } from "./planning.model.js";
 import type {
   PlanningRun,
   PlanV2,
@@ -13,7 +20,6 @@ import type {
   PlanWarning,
   Proposal,
   ProposalContent,
-  RequestSnapshot,
   RunCounters,
   RunOutcome,
   RunStatus,
@@ -24,6 +30,8 @@ import {
   type PlanningStore,
   type RunEvent,
   type RunLease,
+  type SaveCommit,
+  type SaveOutcome,
   type StoredEvent,
 } from "./planning.store.js";
 
@@ -45,6 +53,13 @@ interface EventRow {
   run_id: number;
   recorded_at: Date | string;
   event: RunEvent;
+}
+
+interface PlanEventRow {
+  plan_id: number | null;
+  run_id: number | null;
+  recorded_at: Date | string;
+  event: Pick<PlanEvent, "type" | "payload">;
 }
 
 interface StoredRun {
@@ -196,25 +211,7 @@ export class PostgresPlanningStore implements PlanningStore {
       const stored = await this.held(db, lease, "building");
       if (!stored || stored.run.proposalId === null) return undefined;
       const { identity, proposalId } = stored.run;
-      const inserted = await db.query<{ id: number }>(
-        `INSERT INTO travel_planner.planning_plans (owner_id, group_id, status, body)
-         VALUES ($1, $2, 'draft', '{}') RETURNING id`,
-        [identity.ownerId, identity.groupId],
-      );
-      const plan: PlanV2 = {
-        ...content,
-        id: inserted.rows[0]!.id,
-        tripId: identity.tripId,
-        ownerId: identity.ownerId,
-        datasetVersionId: identity.datasetVersionId,
-        proposalId,
-        tripRevision: identity.tripRevision,
-        status: "draft",
-        revision: 0,
-        savedAt: null,
-        requestSnapshot: null,
-      };
-      await this.writePlan(db, plan);
+      const plan = await this.insertPlan(db, identity, proposalId, content);
       await this.write(db, {
         ...raised(stored.run, counters),
         status: "finished",
@@ -263,29 +260,132 @@ export class PostgresPlanningStore implements PlanningStore {
     });
   }
 
-  savePlan(
-    planId: number,
-    content: PlanV2Content,
-    snapshot: RequestSnapshot,
-  ): Promise<PlanV2 | undefined> {
+  createManualPlan(identity: RunIdentity): Promise<PlanV2> {
     return this.db.transaction(async (db) => {
+      const content = emptyContent(identity);
+      const plan = await this.insertPlan(db, identity, null, content);
+      await db.query(
+        "UPDATE travel_planner.planning_plans SET identity = $2 WHERE id = $1",
+        [plan.id, JSON.stringify(identity)],
+      );
+      return plan;
+    });
+  }
+
+  private async insertPlan(
+    db: SqlSession,
+    identity: RunIdentity,
+    proposalId: number | null,
+    content: PlanV2Content,
+  ): Promise<PlanV2> {
+    const { rows } = await db.query<{ id: number }>(
+      `INSERT INTO travel_planner.planning_plans (owner_id, group_id, status, body)
+       VALUES ($1, $2, 'draft', '{}') RETURNING id`,
+      [identity.ownerId, identity.groupId],
+    );
+    const plan = draftPlan(rows[0]!.id, identity, proposalId, content);
+    await this.writePlan(db, plan);
+    return plan;
+  }
+
+  manualIdentityOf(planId: number): Promise<RunIdentity | undefined> {
+    return this.db.use(async (db) => {
+      const { rows } = await db.query<{ identity: RunIdentity | null }>(
+        "SELECT identity FROM travel_planner.planning_plans WHERE id = $1",
+        [planId],
+      );
+      return rows[0]?.identity ?? undefined;
+    });
+  }
+
+  savePlan(commit: SaveCommit): Promise<SaveOutcome> {
+    const { planId, userId, key, fingerprint } = commit;
+    return this.db.transaction(async (db) => {
+      // A second Save of this plan waits here, then sees what the first left.
       const { rows } = await db.query<{ body: PlanV2 }>(
         "SELECT body FROM travel_planner.planning_plans WHERE id = $1 FOR UPDATE",
         [planId],
       );
-      const old = rows[0]?.body;
-      if (!old) return undefined;
-      const plan: PlanV2 = {
-        ...old,
-        ...content,
-        tripRevision: snapshot.tripRevision,
-        status: "saved",
-        revision: old.revision + 1,
-        savedAt: this.now().toISOString(),
-        requestSnapshot: snapshot,
-      };
+      if (!rows[0]) return { kind: "missing" };
+      const old = planOf(rows[0].body);
+      const found = await this.lookupKey(db, userId, key, fingerprint);
+      if (found.kind === "replay") {
+        return { kind: "replayed", plan: found.response };
+      }
+      if (found.kind === "reused") return { kind: "key-reused" };
+      if (old.revision !== commit.expectedRevision) return { kind: "conflict" };
+
+      const { content, snapshot } = commit;
+      const at = this.now().toISOString();
+      const plan = savedPlan(old, content, snapshot, userId, at);
+      // Before the plan is written: when the same key was just used on
+      // another plan, there is nothing to undo.
+      const kept = await db.query(
+        `INSERT INTO travel_planner.planning_save_keys
+           (user_id, key, fingerprint, response, created_at)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT DO NOTHING RETURNING user_id`,
+        [userId, key, fingerprint, JSON.stringify(plan), at],
+      );
+      if (kept.rows.length === 0) return { kind: "key-reused" };
       await this.writePlan(db, plan);
-      return plan;
+      return { kind: "saved", plan };
+    });
+  }
+
+  findSave(
+    userId: number,
+    key: string,
+    fingerprint: string,
+  ): Promise<KeyLookup<PlanV2>> {
+    return this.db.use((db) => this.lookupKey(db, userId, key, fingerprint));
+  }
+
+  private async lookupKey(
+    db: SqlSession,
+    userId: number,
+    key: string,
+    fingerprint: string,
+  ): Promise<KeyLookup<PlanV2>> {
+    const { rows } = await db.query<{ fingerprint: string; response: PlanV2 }>(
+      `SELECT fingerprint, response FROM travel_planner.planning_save_keys
+       WHERE user_id = $1 AND key = $2`,
+      [userId, key],
+    );
+    if (!rows[0]) return { kind: "new" };
+    if (rows[0].fingerprint !== fingerprint) return { kind: "reused" };
+    return { kind: "replay", response: rows[0].response };
+  }
+
+  async notePlan(event: PlanEvent): Promise<void> {
+    const { planId, runId, ...rest } = event;
+    await this.db.use((db) =>
+      db.query(
+        `INSERT INTO travel_planner.planning_plan_events
+           (plan_id, run_id, recorded_at, event)
+         VALUES ($1, $2, $3, $4)`,
+        [planId, runId, this.now().toISOString(), JSON.stringify(rest)],
+      ),
+    );
+  }
+
+  planEventsOf(
+    planId: number,
+    runId: number | null,
+  ): Promise<StoredPlanEvent[]> {
+    return this.db.use(async (db) => {
+      const { rows } = await db.query<PlanEventRow>(
+        `SELECT plan_id, run_id, recorded_at, event
+         FROM travel_planner.planning_plan_events
+         WHERE plan_id = $1 OR run_id = $2 ORDER BY id`,
+        [planId, runId],
+      );
+      return rows.map((row) =>
+        storedEvent(
+          { ...row.event, planId: row.plan_id, runId: row.run_id },
+          new Date(row.recorded_at).toISOString(),
+        ),
+      );
     });
   }
 
@@ -374,7 +474,7 @@ export class PostgresPlanningStore implements PlanningStore {
         "SELECT body FROM travel_planner.planning_plans WHERE id = $1",
         [id],
       );
-      return rows[0]?.body;
+      return rows[0] && planOf(rows[0].body);
     });
   }
 
@@ -406,7 +506,7 @@ export class PostgresPlanningStore implements PlanningStore {
         [id, page.pageSize, pageOffset(page)],
       );
       return {
-        items: rows.map(({ body }) => body),
+        items: rows.map(({ body }) => planOf(body)),
         total: Number(count.rows[0]!.total),
       };
     });
@@ -506,6 +606,17 @@ export class PostgresPlanningStore implements PlanningStore {
       [plan.id, plan.status, JSON.stringify(plan)],
     );
   }
+}
+
+// Plans from before PA#5 have neither field: all came from the agent, and
+// only their owner could save them.
+function planOf(body: PlanV2): PlanV2 {
+  const savedBy = body.status === "saved" ? body.ownerId : null;
+  return {
+    ...body,
+    mode: body.mode ?? "agent",
+    updatedBy: body.updatedBy ?? savedBy,
+  };
 }
 
 function storedOf(row: RunRow): StoredRun {

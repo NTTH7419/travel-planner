@@ -129,8 +129,14 @@ function call(
 }
 
 let keys = 0;
-function save(stops: unknown, token = OWNER, key = `key-${++keys}`) {
-  return call(token, "POST", `/v2/plans/${planId}/save`, { stops }, key);
+function save(
+  stops: unknown,
+  token = OWNER,
+  key = `key-${++keys}`,
+  revision?: number, // needed once the plan is saved
+) {
+  const body = { revision, stops };
+  return call(token, "POST", `/v2/plans/${planId}/save`, body, key);
 }
 
 function expectJson(response: LightMyRequestResponse, status: number): Json {
@@ -316,17 +322,21 @@ describe("POST /v2/plans/{planId}/save", () => {
 
     it("pressing Save twice still shares one schedule", async () => {
       await save(VALID);
-      const second = expectJson(await save(VALID), 200);
+      const second = expectJson(await save(VALID, OWNER, "second", 1), 200);
 
       expect(second.revision).toBe(2);
       expect(await groupTotal(MEMBER)).toBe(1);
     });
 
-    it("lets another member read but not save it", async () => {
+    it("lets another member save it, and nobody outside the group", async () => {
       await save(VALID);
 
-      expectProblem(await save(VALID, MEMBER), 403, "forbidden");
-      expectProblem(await save(VALID, OUTSIDER), 404, "not-found");
+      expectJson(await save(VALID, MEMBER, "member", 1), 200);
+      expectProblem(
+        await save(VALID, OUTSIDER, "outsider", 2),
+        404,
+        "not-found",
+      );
     });
   });
 

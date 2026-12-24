@@ -45,5 +45,6 @@ function fieldName(pointer: string): string {
   const day = parts[0] === "days" && parts[1] ? Number(parts[1]) + 1 : 0;
   const known = parts.findLast((part) => part in NAMES);
   const name = known ? NAMES[known] : "";
+  if (parts[0] === "stops" && parts[1]) return `Stop ${Number(parts[1]) + 1}:`;
   return day ? `Day ${day}: ${name}` : (name ?? "");
 }
