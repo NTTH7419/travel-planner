@@ -156,12 +156,6 @@ figcaption {
   gap: 0.125rem;
 }
 
-.place-list a {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-}
-
 .place-image {
   display: flex;
   flex-direction: column;
@@ -174,7 +168,7 @@ figcaption {
   width: 100%;
   aspect-ratio: 4 / 3;
   border-radius: 0.375rem;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .place-image.placeholder > span {

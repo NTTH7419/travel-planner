@@ -1,5 +1,5 @@
-// Ready catalog releases from PostgreSQL. A ready release never changes
-// (migration 001 guards it), so each one is read once and kept per process.
+// Cache ready catalog releases per process. Photo imports are separate from
+// the immutable catalog and run before deploying a fresh API instance.
 
 import type { Database, SqlSession } from "../database/database.js";
 import type {
@@ -133,8 +133,16 @@ async function readRelease(
     args,
   );
   const photos = await db.query<{ place_id: string } & Photo>(
-    `SELECT place_id, url, attribution, license FROM travel_planner.place_photos
-      WHERE dataset_version_id = $1 ORDER BY place_id, sort_order`,
+    `SELECT place_id, url, attribution, license, sort_order
+       FROM travel_planner.place_photos WHERE dataset_version_id = $1
+      UNION ALL
+     SELECT commons.place_id, commons.url, commons.attribution, commons.license, commons.sort_order
+       FROM travel_planner.commons_place_photos commons
+      WHERE commons.dataset_version_id = $1 AND NOT EXISTS (
+        SELECT 1 FROM travel_planner.place_photos existing
+         WHERE existing.dataset_version_id = $1 AND existing.place_id = commons.place_id
+      )
+      ORDER BY place_id, sort_order`,
     args,
   );
 

@@ -169,13 +169,13 @@ function Results({
       <ul className="place-list">
         {page.items.map((place) => (
           <li key={place.id}>
+            <PlaceImage
+              photo={place.thumbnail}
+              category={place.category}
+              label={place.categoryVi}
+              alt={place.name}
+            />
             <Link to={`/places/${encodeURIComponent(place.id)}`}>
-              <PlaceImage
-                photo={place.thumbnail}
-                category={place.category}
-                label={place.categoryVi}
-                alt={place.name}
-              />
               <strong>{place.name}</strong>
             </Link>
             {place.nameEn && <span>{place.nameEn}</span>}

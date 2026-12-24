@@ -22,6 +22,7 @@
     "db:migrate": "tsx src/database/cli.ts migrate",
     "catalog:check": "tsx src/database/cli.ts check",
     "catalog:import": "tsx src/database/cli.ts import",
+    "catalog:photos": "tsx src/database/cli.ts photos",
     "catalog:activate": "tsx src/database/cli.ts activate"
   },
   "devDependencies": {

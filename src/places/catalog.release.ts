@@ -74,6 +74,7 @@ export interface VerifiedCatalog {
   manifest: CatalogManifest;
   manifestSha256: string;
   data: CatalogData;
+  publishedPlaces: unknown;
 }
 
 export function verifyCatalogFiles(
@@ -92,8 +93,9 @@ export function verifyCatalogFiles(
   // Parse exactly the bytes that were hashed, avoiding a second filesystem read.
   const json = (file: CatalogFile): unknown =>
     JSON.parse(files.get(file)!.toString("utf8")) as unknown;
+  const publishedPlaces = json("places.json");
   const data = parseCatalog(
-    json("places.json"),
+    publishedPlaces,
     json("menu_items.json"),
     json("travel_time_matrix.json"),
   );
@@ -110,5 +112,5 @@ export function verifyCatalogFiles(
       ),
     )
     .digest("hex");
-  return { data, manifest, manifestSha256 };
+  return { data, manifest, manifestSha256, publishedPlaces };
 }
