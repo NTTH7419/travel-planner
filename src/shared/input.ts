@@ -50,13 +50,13 @@ export function isMoney(value: unknown): value is number {
 
 export const MONEY_RULE = "must be a whole number of dong, 0 or more";
 
-// Trimmed NFC text of 1 to 100 code points, or undefined. PostgreSQL cannot
+// Trimmed NFC text of 1 to `max` code points, or undefined. PostgreSQL cannot
 // store U+0000 or an unpaired surrogate.
-export function shortText(value: unknown): string | undefined {
+export function shortText(value: unknown, max = 100): string | undefined {
   if (typeof value !== "string" || /[\0\p{Cs}]/u.test(value)) return undefined;
   const text = value.trim().normalize("NFC");
   const length = [...text].length;
-  return length >= 1 && length <= 100 ? text : undefined;
+  return length >= 1 && length <= max ? text : undefined;
 }
 
 export const SHORT_TEXT_RULE = "must be text of 1 to 100 characters";
