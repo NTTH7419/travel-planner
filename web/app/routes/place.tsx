@@ -1,13 +1,65 @@
 // One place: description, photos, map, opening hours and the menu with prices.
 
-import { Link } from "react-router";
-import { load, type PlaceDetail, type Weekday } from "../api";
+import { Form, Link, useNavigation } from "react-router";
+import {
+  api,
+  load,
+  submit,
+  yourPlacePath,
+  type PlaceActivity,
+  type PlaceDetail,
+  type Weekday,
+} from "../api";
 import { PlaceImage } from "../components/place-image";
+import { Problem } from "../components/problem";
 import { clock, money, priceLevel, WEEKDAY_NAMES } from "../format";
 import type { Route } from "./+types/place";
 
-export async function clientLoader({ params }: Route.ClientLoaderArgs) {
-  return load<PlaceDetail>(`/v1/places/${encodeURIComponent(params.placeId)}`);
+export async function clientLoader({
+  params,
+  request,
+}: Route.ClientLoaderArgs) {
+  const version = new URL(request.url).searchParams.get("datasetVersionId");
+  const query =
+    version === null
+      ? ""
+      : `?${new URLSearchParams({ datasetVersionId: version })}`;
+  const place = await load<PlaceDetail>(
+    `/v1/places/${encodeURIComponent(params.placeId)}${query}`,
+  );
+  const activity = await load<PlaceActivity>(
+    yourPlacePath(place.id, place.datasetVersion.id),
+  );
+  return { place, activity };
+}
+
+export async function clientAction({
+  params,
+  request,
+}: Route.ClientActionArgs) {
+  const form = await request.formData();
+  const version = String(form.get("datasetVersionId") ?? "");
+  const id = params.placeId;
+  return submit(async () => {
+    switch (form.get("intent")) {
+      case "save":
+        await api(yourPlacePath(id, version, "want-to-go"), "PUT");
+        break;
+      case "remove":
+        await api(yourPlacePath(id, version, "want-to-go"), "DELETE");
+        break;
+      case "check-in":
+        await api(yourPlacePath(id, version, "check-in"), "PUT");
+        break;
+      case "review":
+        await api(yourPlacePath(id, version, "review"), "PUT", {
+          stars: Number(form.get("stars")),
+        });
+        break;
+      default:
+        throw new Response("Unknown place action", { status: 400 });
+    }
+  });
 }
 
 const KINDS: Record<string, string> = {
@@ -17,8 +69,12 @@ const KINDS: Record<string, string> = {
   service: "Service",
 };
 
-export default function Place({ loaderData: place }: Route.ComponentProps) {
+export default function Place({
+  loaderData: { place, activity },
+  actionData,
+}: Route.ComponentProps) {
   const photos = place.photos.length > 0 ? place.photos : [null];
+  const busy = useNavigation().state !== "idle";
   return (
     <>
       <p>
@@ -45,6 +101,82 @@ export default function Place({ loaderData: place }: Route.ComponentProps) {
       </div>
 
       <p>{place.description}</p>
+
+      <section>
+        <h2>Your activity</h2>
+        <Form method="post" className="row">
+          <input
+            type="hidden"
+            name="datasetVersionId"
+            value={activity.datasetVersionId}
+          />
+          <button
+            type="submit"
+            name="intent"
+            value={activity.wantToGo ? "remove" : "save"}
+            disabled={busy}
+          >
+            {activity.wantToGo ? "Remove from want-to-go" : "Want to go"}
+          </button>
+          {activity.checkedInAt ? (
+            <Link
+              to={`/your-places?datasetVersionId=${activity.datasetVersionId}`}
+            >
+              View your check-ins
+            </Link>
+          ) : (
+            <button
+              type="submit"
+              name="intent"
+              value="check-in"
+              disabled={busy}
+            >
+              Check in
+            </button>
+          )}
+        </Form>
+        <h3>Ratings</h3>
+        <p>
+          {activity.rating.averageStars === null
+            ? "No ratings yet."
+            : `${activity.rating.averageStars.toFixed(1)} / 5 · ${activity.rating.count} ${activity.rating.count === 1 ? "rating" : "ratings"}`}
+        </p>
+        {activity.checkedInAt ? (
+          <Form method="post" className="row">
+            <input
+              type="hidden"
+              name="datasetVersionId"
+              value={activity.datasetVersionId}
+            />
+            <label>
+              Your rating
+              <select
+                name="stars"
+                defaultValue={activity.myStars ?? ""}
+                key={activity.myStars ?? 0}
+                required
+              >
+                <option value="" disabled>
+                  Select stars
+                </option>
+                {[1, 2, 3, 4, 5].map((stars) => (
+                  <option key={stars} value={stars}>
+                    {stars} {stars === 1 ? "star" : "stars"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" name="intent" value="review" disabled={busy}>
+              Save rating
+            </button>
+          </Form>
+        ) : (
+          <p>Check in to rate this place.</p>
+        )}
+        <Problem
+          problem={actionData?.ok === false ? actionData.problem : undefined}
+        />
+      </section>
 
       <div className="columns">
         <section>

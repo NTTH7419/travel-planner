@@ -13,6 +13,7 @@ import { migrate } from "../src/database/migrations.js";
 import { createDeployedApp } from "../src/deployed-app.js";
 import { importCatalog } from "../src/places/catalog.importer.js";
 import { accountsSuite, ORIGIN } from "./accounts.suite.js";
+import { yourPlacesSuite } from "./your-places.suite.js";
 
 const API_ROLE = "travel_planner_api";
 const postgres = new PGlite();
@@ -50,7 +51,10 @@ beforeAll(async () => {
   await migrate(session);
   await session.execute(
     `GRANT USAGE ON SCHEMA travel_planner TO ${API_ROLE};
-     GRANT SELECT ON travel_planner.dataset_versions, travel_planner.places TO ${API_ROLE};`,
+     GRANT SELECT ON travel_planner.dataset_versions, travel_planner.places,
+       travel_planner.place_opening_periods, travel_planner.place_interests,
+       travel_planner.place_sources, travel_planner.menu_items, travel_planner.place_photos,
+       travel_planner.commons_place_photos TO ${API_ROLE};`,
   );
   await importCatalog(
     session,
@@ -83,6 +87,7 @@ async function start() {
 }
 
 accountsSuite("accounts on PostgreSQL", start);
+yourPlacesSuite("your places on PostgreSQL", start);
 
 describe("signing in on PostgreSQL", () => {
   it("reads the operator's assignments with a read-only API login", async () => {

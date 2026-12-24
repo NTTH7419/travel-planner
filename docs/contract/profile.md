@@ -23,7 +23,7 @@ test setup. The deployment must refuse them with `401`.
 | `id`              | Numeric user ID, read-only.                                                               |
 | `displayName`     | 1-100 code points after trimming and NFC. A new user gets `User {id}`, never their email. |
 | `interests`       | Up to 20 distinct strings of 1-100 code points after trimming; may be empty.              |
-| `visitedPlaceIds` | Up to 150 distinct published place IDs in the active release; may be empty.               |
+| `visitedPlaceIds` | Distinct published place IDs in the active release from declared visits and check-ins.      |
 
 Interests are free text, as in the eval requests. They are untrusted data for
 the model and never instructions. The API never returns an email address, and
@@ -37,7 +37,12 @@ neither a name nor an email address reaches the model.
 | `PATCH /v1/me` | 200 with the new resource | 401 `unauthenticated`, 400 `invalid-json`, 400 `validation` |
 
 PATCH needs at least one of `displayName`, `interests` and `visitedPlaceIds`.
-Each supplied list replaces the whole list. Check the token, then the JSON,
+Each supplied list replaces its editable values. Declared visits keep their
+order. [PA5 check-ins](your-places.md) also appear in `visitedPlaceIds`,
+appended in ordinal place ID order when absent from the declared list.
+Profile PATCH changes declared visits only. This keeps PA3 data readable
+and ensures the planner also sees check-ins for the trip's pinned release.
+Check the token, then the JSON,
 then the fields. Unknown fields are ignored. There is no endpoint for reading
 another user's profile. A profile edit affects later runs, not a run that has
 already started.

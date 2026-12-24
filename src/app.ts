@@ -27,6 +27,7 @@ import { seedProfiles } from "./profile/profile.store.js";
 import { createHttpApp } from "./shared/http.js";
 import { IdempotencyStore } from "./shared/idempotency.js";
 import { seedTrips } from "./trips/trip.store.js";
+import { MemoryVisitStore } from "./visits/visit.store.js";
 import { fileWeather } from "./weather/weather.file.js";
 
 export interface AppOptions {
@@ -45,12 +46,14 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
   const app = createHttpApp();
 
   const now = options.now ?? (() => new Date());
-  const profiles = seedProfiles();
+  const visits = new MemoryVisitStore();
+  const profiles = seedProfiles(visits);
   registerApi(app, {
     authenticate: seededTokens(seedAccountTokens()),
     releases: new FileReleaseStore(),
     places: new FilePlaceCatalog(),
     profiles,
+    visits,
     posts: new MemoryPostStore((userId) => profiles.nameOf(userId)),
     groups: seedGroups((userId) => profiles.nameOf(userId)),
     trips: seedTrips(),

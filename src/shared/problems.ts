@@ -20,6 +20,7 @@ export const PROBLEMS = {
   "run-in-progress": { status: 409, title: "Run in progress" },
   "run-interrupted": { status: 409, title: "Run interrupted" },
   "trip-in-past": { status: 409, title: "Trip date has passed" },
+  "check-in-required": { status: 409, title: "Check-in required" },
   "post-pending": { status: 409, title: "Promotion awaiting approval" },
   "post-not-promotional": { status: 409, title: "Post is already public" },
   "proposal-confirmed": { status: 409, title: "Proposal already confirmed" },

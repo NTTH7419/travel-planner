@@ -27,6 +27,7 @@ import { PostgresPostStore } from "./posts/post.postgres.js";
 import { PostgresProfileStore } from "./profile/profile.postgres.js";
 import { createHttpApp, type HttpOptions } from "./shared/http.js";
 import { PostgresTripStore } from "./trips/trip.postgres.js";
+import { PostgresVisitStore } from "./visits/visit.postgres.js";
 import { openMeteoWeather } from "./weather/weather.open-meteo.js";
 
 // Public values, so a deployment needs no setting for them.
@@ -79,6 +80,7 @@ export function createDeployedApp(
     releases: new PostgresReleaseStore(database),
     places: new PostgresPlaceCatalog(database),
     profiles,
+    visits: new PostgresVisitStore(database),
     posts: new PostgresPostStore(database),
     groups: new PostgresGroupStore(database),
     trips: new PostgresTripStore(database),

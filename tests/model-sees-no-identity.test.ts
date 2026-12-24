@@ -59,7 +59,7 @@ let model: FakeModel;
 
 function call(
   token: string,
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH" | "PUT",
   url: string,
   body?: unknown,
 ): Promise<LightMyRequestResponse> {
@@ -172,6 +172,27 @@ describe("what the model is sent, over a whole web run", () => {
     const prompts = JSON.stringify(await planOnTheWeb());
     for (const text of [pending, approved, "POST_COMMENT_PA5_SENTINEL"])
       expect(prompts).not.toContain(text);
+  });
+
+  it("passes a check-in as a visited ID and keeps the review out of the prompts", async () => {
+    await ok(call(OWNER, "PUT", "/v1/me/places/p002/check-in"), 200);
+    await ok(
+      call(OWNER, "PUT", "/v1/me/places/p002/review", { stars: 4 }),
+      200,
+    );
+
+    const prompts = await planOnTheWeb();
+    const members = dataOf(prompts[0]!.userPrompt).members as Json[];
+    expect(members[0]).toEqual({
+      alias: "m1",
+      interests: [OWNER_INTEREST],
+      visitedPlaceIds: ["p001", "p002"],
+    });
+    for (const { userPrompt } of prompts) {
+      const keys = keysOf(dataOf(userPrompt));
+      for (const key of ["stars", "myStars", "rating", "review", "checkedInAt"])
+        expect(keys.has(key)).toBe(false);
+    }
   });
 
   it("holds the members' interests, so the prompts came from this run", async () => {

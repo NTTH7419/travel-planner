@@ -111,7 +111,7 @@ export class PlaceService {
 
   // An explicit version that is absent or not ready is 404; with no version,
   // a missing active release is a configuration fault, so 500.
-  private async resolve(id: number | undefined): Promise<CatalogRelease> {
+  async resolve(id: number | undefined): Promise<CatalogRelease> {
     if (id !== undefined) {
       const release = await this.catalog.release(id);
       if (!release)

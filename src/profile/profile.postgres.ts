@@ -91,7 +91,14 @@ async function findProfile(
        ARRAY(SELECT interest FROM travel_planner.user_interests
              WHERE user_id = users.id ORDER BY position) AS interests,
        ARRAY(SELECT place_id FROM travel_planner.user_visited_places
-             WHERE user_id = users.id AND dataset_version_id = $2 ORDER BY position) AS "visitedPlaceIds"
+             WHERE user_id = users.id AND dataset_version_id = $2 ORDER BY position)
+       || ARRAY(SELECT check_in.place_id FROM travel_planner.place_check_ins check_in
+                 WHERE check_in.user_id = users.id AND check_in.dataset_version_id = $2
+                   AND NOT EXISTS (SELECT 1 FROM travel_planner.user_visited_places declared
+                                  WHERE declared.user_id = check_in.user_id
+                                    AND declared.dataset_version_id = check_in.dataset_version_id
+                                    AND declared.place_id = check_in.place_id)
+                 ORDER BY check_in.place_id COLLATE "C") AS "visitedPlaceIds"
      FROM travel_planner.users WHERE id = $1`,
     [userId, releaseId],
   );
