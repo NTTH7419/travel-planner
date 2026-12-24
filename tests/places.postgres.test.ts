@@ -78,6 +78,12 @@ let importing = 0;
 beforeAll(async () => {
   await session.execute(`CREATE ROLE ${API_ROLE}`);
   await migrate(session);
+  const privileges = await session.query(
+    `SELECT has_table_privilege($1, 'travel_planner.commons_place_photos', 'SELECT') AS can_read,
+            has_table_privilege($1, 'travel_planner.commons_place_photos', 'INSERT') AS can_insert`,
+    [API_ROLE],
+  );
+  expect(privileges.rows).toEqual([{ can_read: true, can_insert: false }]);
   // docs/catalog-import.md: the API login reads every catalog table.
   await session.execute(
     `GRANT USAGE ON SCHEMA travel_planner TO ${API_ROLE};
@@ -248,6 +254,13 @@ describe("Places API on PostgreSQL", () => {
       );
       const result = await importCatalogPhotos(session, dataDir, first);
       expect(result.imported).toBeGreaterThan(0);
+      // The previous deployment only reads this table. It must remain
+      // unchanged when the operator imports the photos before deployment.
+      const legacy = await session.query(
+        "SELECT place_id FROM travel_planner.place_photos WHERE dataset_version_id = $1",
+        [first],
+      );
+      expect(legacy.rows).toEqual([{ place_id: "p002" }]);
       expect(await importCatalogPhotos(session, dataDir, first)).toEqual({
         datasetVersionId: first,
         imported: 0,

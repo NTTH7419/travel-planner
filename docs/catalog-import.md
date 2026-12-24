@@ -74,6 +74,7 @@ in `places.json` without the image files. For a ready release using the
 pinned places file, use the catalog operator's database connection:
 
 ```sh
+npm run db:migrate
 npm run catalog:photos -- --id <dataset-version-id>
 ```
 
@@ -83,9 +84,20 @@ order, relying on the open-license metadata from the pinned dataset. It
 skips other providers, unclear licenses and places with an existing gallery.
 It can be run again to fill empty galleries. It prints the number of photos
 and places added without activating a release or writing any source file.
+Migration 007 creates `travel_planner.commons_place_photos`. The import
+writes to that table while the previous API still reads `place_photos`.
+This lets the operator load the rows before deploying the API and frontend
+that display the new galleries with links to the source and license.
 
-Run the command before deploying a fresh API instance because catalog
-responses are cached for the life of each API process. After deployment
+Before merge, verify the dataset's imported row count in the SQL editor:
+
+```sql
+SELECT count(*) AS photos, count(DISTINCT place_id) AS places
+FROM travel_planner.commons_place_photos
+WHERE dataset_version_id = 1;
+```
+
+After deploying a fresh API instance,
 open `p001` to check its photos and credits, then `p006` for the placeholder.
 Use two marking accounts to verify invite links, the shared total and the
 individual cap on each account. Verify profile interests survive a reload.

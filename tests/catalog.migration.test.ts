@@ -263,6 +263,7 @@ it("upgrades populated 001 releases in place without losing data, metadata, gran
       "004_planning.sql",
       "005_account_roles.sql",
       "006_schedules.sql",
+      "007_commons_place_photos.sql",
     ]);
     expect(await snapshot(db, false)).toEqual(before);
     expect(await migrate(db)).toEqual([]);

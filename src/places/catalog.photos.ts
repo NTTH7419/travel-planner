@@ -60,13 +60,16 @@ export async function importCatalogPhotos(
 
     const { rows } = await db.query<{ imported: number; places: number }>(
       `WITH added AS (
-         INSERT INTO travel_planner.place_photos
+         INSERT INTO travel_planner.commons_place_photos
            (dataset_version_id, place_id, url, attribution, license, sort_order)
          SELECT $1, photo.place_id, photo.url, photo.attribution, photo.license, photo.sort_order
            FROM jsonb_to_recordset($2::jsonb) AS photo(
              place_id text, url text, attribution text, license text, sort_order integer)
           WHERE NOT EXISTS (
             SELECT 1 FROM travel_planner.place_photos existing
+            WHERE existing.dataset_version_id = $1 AND existing.place_id = photo.place_id
+            UNION ALL
+            SELECT 1 FROM travel_planner.commons_place_photos existing
             WHERE existing.dataset_version_id = $1 AND existing.place_id = photo.place_id
           )
          ON CONFLICT (dataset_version_id, place_id, sort_order) DO NOTHING
