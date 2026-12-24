@@ -460,3 +460,15 @@
 - **Caught by the code review:** one place without a ticket still gave adults a child's buffet, and the plan page showed the weather of the trip's current dates instead of the plan's. Both fixed.
 - **The assistant got wrong:** its post-mortem said that requests d01 to d05 had plans in the second red run. The run's own artifact shows d04 had none. The same artifacts show 102 of 127 model calls refused with `429`, which until then was only inferred.
 - **Verification:** 24 eval requests with 20 random choices of places each, offline and scored with `eval.mjs`: 480 of 480 plans before and after, no violation, 6.39 stops a plan before and 6.46 after, and no stop below the adult ticket in 3,099. `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` (858 tests) and the web build passed.
+
+## 2026-12-24 — PA#5 Schedules: manual mode, editing together and plan events (A1, A2, part of A4)
+
+- **Tool:** Claude Code (Claude Opus 5.6).
+- **Asked for:** Role A of the PA#5 task split, all of it. This entry covers manual plans, shared editing and the events that time both modes; reports and the comparison follow in their own pull requests.
+- **Kept:** the user accepted the assistant's design: a manual plan is an ordinary plan that keeps its own participants, instead of a pretend agent run that would have distorted the SLO, the dashboard and the daily limit; Save v2 stays the only way to write a schedule; dragging a stop moves the visit and leaves the time slots; the server counts the edits, not the browser.
+- **Changed:** the user had the design and plan notes kept out of the repository.
+- **Rejected:** None.
+- **Contract changed first (`343dfe5`):** a member's Save of a saved plan was 403 and is now allowed, and a saved plan needs the `revision` the edit started from. Two old tests stated the old rules and were changed after the contract; the other 856 passed as they were, apart from the store tests of `savePlan`, whose arguments changed, and the migration lists.
+- **The assistant got wrong:** the first visit it added started at the trip's own start time, so every manual plan was refused for having no time to travel there. All tests passed; pressing Save in a browser showed it. It now leaves half an hour. Its first way of counting edits would have counted removing one of two visits to the same place as two edits; it was redone before use, with a test.
+- **Replaced:** Save's idempotency keys lived in the memory of one server instance, so on Vercel a second press could reach another instance and save twice. They are now stored with the plan, in one transaction.
+- **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and the web build passed. The store tests, with two Saves sent together, pass in memory and on embedded PostgreSQL, which has one connection, so real parallel transactions were not tested. Two accounts edited one plan in two browser windows on in-memory data: the conflict showed, and both choices worked. Nothing has run on the deployment yet, and migration 006 has not been applied there.
