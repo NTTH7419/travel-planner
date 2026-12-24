@@ -11,6 +11,36 @@ export interface Profile {
   visitedPlaceIds: string[];
 }
 
+export interface VisitedPlace {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+export interface YourPlaces {
+  datasetVersionId: number;
+  wantToGo: VisitedPlace[];
+  checkIns: (VisitedPlace & { checkedInAt: string })[];
+}
+
+export interface PlaceActivity {
+  datasetVersionId: number;
+  wantToGo: boolean;
+  checkedInAt: string | null;
+  myStars: number | null;
+  rating: { count: number; averageStars: number | null };
+}
+
+export function yourPlacePath(
+  placeId: string,
+  version: string | number,
+  action?: "want-to-go" | "check-in" | "review",
+) {
+  const query = new URLSearchParams({ datasetVersionId: String(version) });
+  return `/v1/me/places/${encodeURIComponent(placeId)}${action ? `/${action}` : ""}?${query}`;
+}
+
 export interface GroupSummary {
   id: number;
   name: string;
@@ -286,4 +316,18 @@ export interface PlanEvent {
   runId: number | null;
   planId: number | null;
   payload: Record<string, unknown>;
+}
+
+export interface Report {
+  id: number;
+  planId: number;
+  planRevision: number;
+  stop: number;
+  placeId: string;
+  startsAt: string;
+  reason: "closed" | "wrong-price" | "too-far" | "not-a-fit";
+  note: string | null;
+  reporterId: number;
+  createdAt: string;
+  runId: number | null;
 }

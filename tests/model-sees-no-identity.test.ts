@@ -59,7 +59,7 @@ let model: FakeModel;
 
 function call(
   token: string,
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PATCH" | "PUT",
   url: string,
   body?: unknown,
 ): Promise<LightMyRequestResponse> {
@@ -138,6 +138,63 @@ async function planOnTheWeb() {
 }
 
 describe("what the model is sent, over a whole web run", () => {
+  it("keeps both pending and approved community content out of the prompts", async () => {
+    const pending = "INTERNAL_PROMOTION_PA5_SENTINEL";
+    const approved = "PUBLISHED_PROMOTION_PA5_SENTINEL";
+    await ok(
+      call("user-4", "POST", "/v1/posts", {
+        kind: "promotional",
+        text: pending,
+      }),
+      201,
+    );
+    const post = await ok(
+      call("user-4", "POST", "/v1/posts", {
+        kind: "promotional",
+        text: approved,
+      }),
+      201,
+    );
+    await ok(
+      app.inject({
+        method: "PUT",
+        url: `/v1/posts/${post.id}/approval`,
+        headers: { authorization: "Bearer user-5" },
+      }),
+      200,
+    );
+    await ok(
+      call(OWNER, "POST", `/v1/posts/${post.id}/comments`, {
+        text: "POST_COMMENT_PA5_SENTINEL",
+      }),
+      201,
+    );
+    const prompts = JSON.stringify(await planOnTheWeb());
+    for (const text of [pending, approved, "POST_COMMENT_PA5_SENTINEL"])
+      expect(prompts).not.toContain(text);
+  });
+
+  it("passes a check-in as a visited ID and keeps the review out of the prompts", async () => {
+    await ok(call(OWNER, "PUT", "/v1/me/places/p002/check-in"), 200);
+    await ok(
+      call(OWNER, "PUT", "/v1/me/places/p002/review", { stars: 4 }),
+      200,
+    );
+
+    const prompts = await planOnTheWeb();
+    const members = dataOf(prompts[0]!.userPrompt).members as Json[];
+    expect(members[0]).toEqual({
+      alias: "m1",
+      interests: [OWNER_INTEREST],
+      visitedPlaceIds: ["p001", "p002"],
+    });
+    for (const { userPrompt } of prompts) {
+      const keys = keysOf(dataOf(userPrompt));
+      for (const key of ["stars", "myStars", "rating", "review", "checkedInAt"])
+        expect(keys.has(key)).toBe(false);
+    }
+  });
+
   it("holds the members' interests, so the prompts came from this run", async () => {
     const prompts = await planOnTheWeb();
     expect(prompts.length).toBeGreaterThanOrEqual(2); // scoring and ordering

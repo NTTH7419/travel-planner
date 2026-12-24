@@ -485,6 +485,15 @@
 - **Replaced:** Save's idempotency keys lived in the memory of one server instance, so on Vercel a second press could reach another instance and save twice. They are now stored with the plan, in one transaction.
 - **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and the web build passed. The store tests, with two Saves sent together, pass in memory and on embedded PostgreSQL, which has one connection, so real parallel transactions were not tested. Two accounts edited one plan in two browser windows on in-memory data: the conflict showed, and both choices worked. Migration 006 was applied to production on 24 December at 10:54 UTC, before the merge; the code had not run on the deployment when this was written.
 
+## 2026-12-24 — PA#5 Schedules: report a problem with a stop (A3)
+
+- **Tool:** Claude Code (Claude Opus 5.6).
+- **Asked for:** part A3 of Role A in the PA#5 task split.
+- **Kept:** the user accepted the assistant's design: a report names the revision its writer was looking at, so an edit in between cannot make it point at another stop, and the note never enters a log, as it is free text and may hold a name.
+- **Changed:** None.
+- **Rejected:** None.
+- **Verification:** 19 new tests from `docs/contract/schedules.md`, with the store in memory and on embedded PostgreSQL. `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` (947 tests) passed. In a browser, on in-memory data, one member reported a stop, and another opened the run's trace from the group's list and found the report's line there. Nothing has run on the deployment yet.
+
 ## 2026-12-24 — PA#5 B2 place photos and deployment checks
 
 - **Tool:** Codex.
@@ -496,3 +505,47 @@
 - **Implementation:** the separate photo import uses the verified catalog bytes and the existing versioned photo table. The published metadata yields 195 distinct Commons photos across 84 places before accounting for existing galleries. The source and license links are included with the credit. An unavailable image displays the category illustration.
 - **Verification:** the Commons file page and image response for the first `p001` photo were checked. Lint, format, types, build, catalog checks and 191 targeted tests passed locally. The full Windows suite still reports existing PA4 path and timing failures. Production photo import and the live two-account write and reload checks are pending.
 - **Review:** the previous deployment could read `place_photos` immediately after a pre-merge import and show text-only credits. Migration 007 adds a separate Commons photo table. The import leaves legacy galleries untouched, and the new API reads the new table for the frontend with source and license links.
+
+## 2026-12-24 — PA#5 B3 bookmarks, check-ins and reviews
+
+- **Tool:** Codex.
+- **Asked for:** implement B3 on `pa5/b3-your-places` with the contract first, verify the four required checks and open a separate PR.
+- **Kept:** None.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation:** PA3 declared visits remain readable. A check-in adds a dated visit to the profile and map, and the database requires that account's check-in in the same dataset before it will store a rating. Ratings are one to five stars and editable by their author. The agent receives the visited ID through its existing profile data, with review data excluded.
+- **Deployment:** apply migration 008 using the operator connection before deploying B3. Check bookmarking, repeat check-in, the visit map and the rating form with a marking account.
+- **Verification:** the four HTTP contract cases failed before the implementation. They run through both the isolated app and the deployment stores on embedded PostgreSQL.
+
+## 2026-12-24 — PA#5 B4 community posts
+
+- **Tool:** Codex.
+- **Asked for:** continue to the next Role B task after B3.
+- **Kept:** None.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation:** the bearer account role controls moment creation, promotional creation and approval. The feed and direct routes use the same visibility rule. Pending promotions return the same problem as missing posts to unrelated accounts before validating an interaction. The isolated post store is outside the planning context.
+- **Verification:** the HTTP contract cases failed before implementation. The in-memory suite, the deployed-store suite on embedded PostgreSQL and a web run using a fake model passed 11 targeted tests. The existing promotional-post guardrail suite is unchanged.
+- **Deployment:** apply migration 009 after B3 migration 008. Then use the marking business and admin accounts for the pending and approval checks.
+
+## 2026-12-24 — PA#5 B5 travel companions
+
+- **Tool:** Claude Code (Claude Opus 5.6).
+- **Asked for:** build B5 for role B, whose assistant had run out of quota, and put the remaining PA#5 documents in the same pull request, so that CI runs `Eval` once.
+- **Kept:** the user went ahead with the assistant's design: one model call for each pair, on a button, and the score kept until either person's interests change; without the model, the person stays listed with the interests both share, which our code works out.
+- **Changed:** None.
+- **Rejected:** None.
+- **The assistant got wrong, caught by its own code review:** the limit of 20 model calls a day was checked before the call and counted after it, so requests sent together could all pass. A slot is now taken first, under a lock, and a test sends 25 at once. The dashboard also left out the match scores, although they use the same key and the same 500 free requests; it now counts them.
+- **Verification:** the same contract tests run on the in-memory app and on embedded PostgreSQL with the rights of the API login. A headless Chrome went through opt in, score, report, block, unblock and opt out on the in-memory app. No real model was called for a match score before the deployment.
+- **Deployment:** apply migration 010 before merging.
+
+## 2026-12-24 — PA#5 rollback, alert timer and submission documents
+
+- **Tool:** Claude Code (Claude Opus 5.6).
+- **Asked for:** rehearse the rollback once, then finish `PA5.md` and the self-assessment.
+- **Kept:** the rollback steps, rehearsed on the deployment by the teammate with access to Vercel.
+- **Changed:** None.
+- **Rejected:** None.
+- **Caught on the way:** the first rollback dialog showed an empty target, so it was cancelled and started again from the right deployment. `PA5.md` now says to check the commit in the dialog.
+- **The assistant got wrong:** it wrote that the SLO is checked every 15 minutes, because the workflow says so. The list of runs showed GitHub had started it three times in a day. `PA5.md` now gives the real times.
+- **Verification:** `check:deployment` passed its 7 checks before, during and after the rollback.

@@ -16,6 +16,7 @@ import {
   verifiedTokens,
   type VerifyToken,
 } from "./auth/supabase.js";
+import { PostgresCompanionStore } from "./companions/companion.postgres.js";
 import { pooledDatabase, type Database } from "./database/database.js";
 import { PostgresGroupStore } from "./groups/group.postgres.js";
 import { viewerIdsFrom } from "./observability/observability.service.js";
@@ -23,9 +24,12 @@ import { PostgresPlaceCatalog } from "./places/place-catalog.postgres.js";
 import { PostgresReleaseStore } from "./places/release.postgres.js";
 import { publishedCatalog } from "./places/published-catalog.js";
 import { PostgresPlanningStore } from "./plans/planning.postgres.js";
+import { PostgresPostStore } from "./posts/post.postgres.js";
 import { PostgresProfileStore } from "./profile/profile.postgres.js";
+import { PostgresReportStore } from "./reports/report.postgres.js";
 import { createHttpApp, type HttpOptions } from "./shared/http.js";
 import { PostgresTripStore } from "./trips/trip.postgres.js";
+import { PostgresVisitStore } from "./visits/visit.postgres.js";
 import { openMeteoWeather } from "./weather/weather.open-meteo.js";
 
 // Public values, so a deployment needs no setting for them.
@@ -72,22 +76,28 @@ export function createDeployedApp(
   // Weather from Open-Meteo, chosen here at startup, never by the model.
   const weather = openMeteoWeather();
   const catalog = publishedCatalog();
+  const model = options.model ?? modelFrom(env);
 
   registerApi(app, {
     authenticate: verifiedTokens(verifyToken, profiles),
     releases: new PostgresReleaseStore(database),
     places: new PostgresPlaceCatalog(database),
     profiles,
+    visits: new PostgresVisitStore(database),
+    posts: new PostgresPostStore(database),
+    companions: new PostgresCompanionStore(database),
+    matchModel: model,
     groups: new PostgresGroupStore(database),
     trips: new PostgresTripStore(database),
     now,
     publicOrigin: options.publicOrigin ?? env.PUBLIC_ORIGIN ?? PUBLIC_ORIGIN,
     planning: {
       store: new PostgresPlanningStore(database, now),
+      reports: new PostgresReportStore(database),
       agent: createAgent({
         catalog,
         weather,
-        model: options.model ?? modelFrom(env),
+        model,
       }),
       catalog,
       weather,

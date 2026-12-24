@@ -150,6 +150,16 @@ figcaption {
   list-style: none;
 }
 
+.community-card {
+  border-bottom: 1px solid #d8dee4;
+  padding-block: 0.75rem;
+}
+
+.community-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .place-list li {
   display: flex;
   flex-direction: column;
@@ -169,6 +179,12 @@ figcaption {
   aspect-ratio: 4 / 3;
   border-radius: 0.375rem;
   object-fit: contain;
+}
+
+.visited-map {
+  width: 100%;
+  height: min(26rem, 60vh);
+  border-radius: 0.375rem;
 }
 
 .place-image.placeholder > span {
