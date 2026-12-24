@@ -484,3 +484,15 @@
 - **The assistant got wrong:** the first visit it added started at the trip's own start time, so every manual plan was refused for having no time to travel there. All tests passed; pressing Save in a browser showed it. It now leaves half an hour. Its first way of counting edits would have counted removing one of two visits to the same place as two edits; it was redone before use, with a test.
 - **Replaced:** Save's idempotency keys lived in the memory of one server instance, so on Vercel a second press could reach another instance and save twice. They are now stored with the plan, in one transaction.
 - **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and the web build passed. The store tests, with two Saves sent together, pass in memory and on embedded PostgreSQL, which has one connection, so real parallel transactions were not tested. Two accounts edited one plan in two browser windows on in-memory data: the conflict showed, and both choices worked. Migration 006 was applied to production on 24 December at 10:54 UTC, before the merge; the code had not run on the deployment when this was written.
+
+## 2026-12-24 — PA#5 B2 place photos and deployment checks
+
+- **Tool:** Codex.
+- **Asked for:** continue with B2 after B1 merged and check whether the product owners published the image files.
+- **Kept:** None.
+- **Changed:** None.
+- **Rejected:** None.
+- **Evidence:** on production revision `67d8ea8`, a PA#3 marking sign-in read the profile and group 2. Place `p001` returned coordinates, three menu items and no photos. Neither the PO's pinned commit `08efff7` nor its current `main` contains image files under `data/`; the pinned JSON supplies their attribution metadata.
+- **Implementation:** the separate photo import uses the verified catalog bytes and the existing versioned photo table. The published metadata yields 195 distinct Commons photos across 84 places before accounting for existing galleries. The source and license links are included with the credit. An unavailable image displays the category illustration.
+- **Verification:** the Commons file page and image response for the first `p001` photo were checked. Lint, format, types, build, catalog checks and 191 targeted tests passed locally. The full Windows suite still reports existing PA4 path and timing failures. Production photo import and the live two-account write and reload checks are pending.
+- **Review:** the previous deployment could read `place_photos` immediately after a pre-merge import and show text-only credits. Migration 007 adds a separate Commons photo table. The import leaves legacy galleries untouched, and the new API reads the new table for the frontend with source and license links.

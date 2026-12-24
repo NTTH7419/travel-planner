@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { withDatabase } from "./database.js";
 import { migrate } from "./migrations.js";
 import { activateCatalog, importCatalog } from "../places/catalog.importer.js";
+import { importCatalogPhotos } from "../places/catalog.photos.js";
 import {
   parseManifest,
   verifyCatalogFiles,
@@ -35,6 +36,17 @@ async function main(): Promise<void> {
       throw new Error("--id must be a positive integer");
     await withDatabase((db) => activateCatalog(db, Number(values.id)));
     console.log(JSON.stringify({ activeDatasetVersionId: Number(values.id) }));
+    return;
+  }
+  if (command === "photos") {
+    const id = Number(values.id);
+    if (!/^[1-9]\d*$/.test(values.id ?? "") || id > 2_147_483_647)
+      throw new Error("--id must be a positive PostgreSQL integer");
+    console.log(
+      JSON.stringify(
+        await withDatabase((db) => importCatalogPhotos(db, values.data, id)),
+      ),
+    );
     return;
   }
   if (command !== "check" && command !== "import")

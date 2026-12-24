@@ -147,6 +147,17 @@ Photo is `{ url: string, attribution: string, license: string }`; all three
 strings are nonempty. URLs are absolute HTTP(S) URLs. The first `photos`
 entry equals `thumbnail`; an empty array implies `thumbnail: null`.
 
+PA#5 B2 publishes openly licensed Commons photos because the PA#3 release
+contained only placeholders. A separate catalog operation imports these assets
+for a ready dataset version that matches the publisher's place-file checksum.
+It preserves an existing place gallery and preserves the publisher's order
+among eligible photos. Eligibility requires a Wikimedia Commons file page,
+an author, and an explicit supported Creative Commons license or public-domain
+label in the published metadata. The displayed credit links to the file page
+and, when available, the license. When no asset is available or an image fails
+to load, the browser shows its existing category illustration. The Photo
+response shape and the photo-free offline fixture are preserved.
+
 MenuItem is `{ itemId: string, name: string, kind: string, priceVnd: number }`.
 Its itemId is the exact published item_id; no second sourceId field exists, and
 `kind` is `ticket`, `food`, `drink` or `service`. A menu entry always belongs
