@@ -7,21 +7,24 @@ import {
   type Listed,
   type Plan,
   type Profile,
+  type Report,
   type TripSummary,
 } from "../api";
 import { Problem } from "../components/problem";
+import { ReportList } from "../components/report-list";
 import { amountFrom, dates, money } from "../format";
 import type { Route } from "./+types/group";
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   const path = `/v1/groups/${params.groupId}`;
-  const [me, group, trips, plans] = await Promise.all([
+  const [me, group, trips, plans, reports] = await Promise.all([
     load<Profile>("/v1/me"),
     load<Group>(path),
     load<Listed<TripSummary>>(`${path}/trips?pageSize=50`),
     load<Listed<Plan>>(`/v2/groups/${params.groupId}/plans?pageSize=50`),
+    load<Listed<Report>>(`/v2/groups/${params.groupId}/reports?pageSize=50`),
   ]);
-  return { me, group, trips, plans };
+  return { me, group, trips, plans, reports };
 }
 
 export async function clientAction({
@@ -64,7 +67,7 @@ export default function GroupPage({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { me, group, trips, plans } = loaderData;
+  const { me, group, trips, plans, reports } = loaderData;
   const nameOf = (userId: number | null) =>
     group.members.find((member) => member.userId === userId)?.displayName ??
     "a former member";
@@ -153,6 +156,11 @@ export default function GroupPage({
             </li>
           ))}
         </ul>
+      </section>
+
+      <section>
+        <h2>Reported problems</h2>
+        <ReportList reports={reports.items} nameOf={nameOf} />
       </section>
 
       {isOwner && (

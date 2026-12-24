@@ -23,6 +23,9 @@ import type { PostStore } from "./posts/post.store.js";
 import { profileRoutes } from "./profile/profile.routes.js";
 import { ProfileService } from "./profile/profile.service.js";
 import type { ProfileStore } from "./profile/profile.store.js";
+import { reportRoutes } from "./reports/report.routes.js";
+import { ReportService } from "./reports/report.service.js";
+import type { ReportStore } from "./reports/report.store.js";
 import type { WeatherSource } from "./weather/weather.model.js";
 import { tripRoutes } from "./trips/trip.routes.js";
 import { TripService } from "./trips/trip.service.js";
@@ -53,6 +56,7 @@ export interface PlanningDeps {
   weather: WeatherSource; // Save loads a fresh forecast every time
   runsPerDay: number;
   opsViewerIds: ReadonlySet<number>; // may read every trace
+  reports: ReportStore;
 }
 
 export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
@@ -102,6 +106,15 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
       opsViewerIds,
     });
     app.register(planningRoutes, { authenticate, service: planningService });
+    app.register(reportRoutes, {
+      authenticate,
+      service: new ReportService({
+        reports: deps.planning.reports,
+        plans: planningService,
+        groups: deps.groups,
+        now: deps.now,
+      }),
+    });
     app.register(observabilityRoutes, {
       prefix,
       authenticate,

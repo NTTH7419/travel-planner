@@ -24,6 +24,7 @@ import { seedPlans } from "./plans/plan.store.js";
 import { MemoryPostStore } from "./posts/post.store.js";
 import { MemoryPlanningStore } from "./plans/planning.memory-store.js";
 import { seedProfiles } from "./profile/profile.store.js";
+import { MemoryReportStore } from "./reports/report.store.js";
 import { createHttpApp } from "./shared/http.js";
 import { IdempotencyStore } from "./shared/idempotency.js";
 import { seedTrips } from "./trips/trip.store.js";
@@ -61,6 +62,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     publicOrigin: "https://travel-planner.example",
     planning: {
       store: new MemoryPlanningStore(now),
+      reports: new MemoryReportStore(),
       agent:
         options.agent ??
         createAgent({

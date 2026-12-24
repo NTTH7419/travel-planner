@@ -485,6 +485,15 @@
 - **Replaced:** Save's idempotency keys lived in the memory of one server instance, so on Vercel a second press could reach another instance and save twice. They are now stored with the plan, in one transaction.
 - **Verification:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` and the web build passed. The store tests, with two Saves sent together, pass in memory and on embedded PostgreSQL, which has one connection, so real parallel transactions were not tested. Two accounts edited one plan in two browser windows on in-memory data: the conflict showed, and both choices worked. Migration 006 was applied to production on 24 December at 10:54 UTC, before the merge; the code had not run on the deployment when this was written.
 
+## 2026-12-24 — PA#5 Schedules: report a problem with a stop (A3)
+
+- **Tool:** Claude Code (Claude Opus 5.6).
+- **Asked for:** part A3 of Role A in the PA#5 task split.
+- **Kept:** the user accepted the assistant's design: a report names the revision its writer was looking at, so an edit in between cannot make it point at another stop, and the note never enters a log, as it is free text and may hold a name.
+- **Changed:** None.
+- **Rejected:** None.
+- **Verification:** 19 new tests from `docs/contract/schedules.md`, with the store in memory and on embedded PostgreSQL. `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` (947 tests) passed. In a browser, on in-memory data, one member reported a stop, and another opened the run's trace from the group's list and found the report's line there. Nothing has run on the deployment yet.
+
 ## 2026-12-24 — PA#5 B2 place photos and deployment checks
 
 - **Tool:** Codex.
