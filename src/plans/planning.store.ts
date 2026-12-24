@@ -4,8 +4,10 @@
 // The store keeps state consistent. It does not decide who may see a resource:
 // services check the owner and the group before they return anything.
 
+import type { KeyLookup } from "../shared/idempotency.js";
 import type { Page, PageRequest } from "../shared/input.js";
 import type { RunIdentity, TripContext } from "../trips/trip.context.js";
+import type { PlanEvent, StoredPlanEvent } from "./plan-events.js";
 import type {
   PlanningRun,
   PlanV2,
@@ -39,6 +41,21 @@ export interface StoredEvent extends RunEvent {
   readonly runId: number;
   readonly at: string;
 }
+
+// One checked Save, ready to store.
+export interface SaveCommit {
+  readonly planId: number;
+  readonly userId: number;
+  readonly expectedRevision: number; // the one the edit started from
+  readonly key: string;
+  readonly fingerprint: string;
+  readonly content: PlanV2Content;
+  readonly snapshot: RequestSnapshot;
+}
+
+export type SaveOutcome =
+  | { readonly kind: "saved" | "replayed"; readonly plan: PlanV2 }
+  | { readonly kind: "key-reused" | "conflict" | "missing" };
 
 export type { Page, PageRequest };
 
@@ -122,11 +139,27 @@ export interface PlanningStore {
     page: PageRequest,
   ): Promise<Page<PlanV2>>;
 
+  // An empty private draft that keeps its own participants, for a plan made
+  // by hand. An agent's plan finds them in its run.
+  createManualPlan(identity: RunIdentity): Promise<PlanV2>;
+  manualIdentityOf(planId: number): Promise<RunIdentity | undefined>;
+
   // Save v2: the plan becomes saved, or stays saved, with these stops and
-  // costs, and its revision goes up by one. Undefined for an unknown plan.
-  savePlan(
+  // costs, and its revision goes up by one. The key and the revision are
+  // checked again here, with the plan locked, and the key is stored with the
+  // plan. Any other outcome than "saved" changes nothing.
+  savePlan(commit: SaveCommit): Promise<SaveOutcome>;
+  // A successful Save by this user with this key.
+  findSave(
+    userId: number,
+    key: string,
+    fingerprint: string,
+  ): Promise<KeyLookup<PlanV2>>;
+
+  notePlan(event: PlanEvent): Promise<void>;
+  // The events of a plan and of the run that made it, oldest first.
+  planEventsOf(
     planId: number,
-    content: PlanV2Content,
-    snapshot: RequestSnapshot,
-  ): Promise<PlanV2 | undefined>;
+    runId: number | null,
+  ): Promise<StoredPlanEvent[]>;
 }

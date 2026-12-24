@@ -19,7 +19,7 @@ import type { CatalogStore } from "../places/catalog.store.js";
 import { computeCost } from "../planning/cost.js";
 import { RAIN_ABOVE } from "../planning/rules/rain.js";
 import { validatePlan, type Violation } from "../planning/validator.js";
-import { fingerprint, IdempotencyStore } from "../shared/idempotency.js";
+import { fingerprint } from "../shared/idempotency.js";
 import { pageFrom, type ReadBody } from "../shared/input.js";
 import type { FieldError } from "../shared/problems.js";
 import { ProblemError } from "../shared/problem-error.js";
@@ -39,6 +39,7 @@ import type {
   WeatherForecast,
   WeatherSource,
 } from "../weather/weather.model.js";
+import { countEdits, type PlanEvent } from "./plan-events.js";
 import {
   QUOTA_REACHED,
   type PlanningRun,
@@ -57,7 +58,11 @@ import {
   runView,
   sameChoices,
 } from "./planning.views.js";
-import { readSaveRequest, type SaveStop } from "./save-v2.request.js";
+import {
+  readRevision,
+  readSaveRequest,
+  type SaveStop,
+} from "./save-v2.request.js";
 
 export interface PlanningServiceDeps {
   planning: PlanningStore;
@@ -68,6 +73,7 @@ export interface PlanningServiceDeps {
   groups: GroupStore;
   weather: WeatherSource;
   runsPerDay: number;
+  opsViewerIds: ReadonlySet<number>; // may read every plan's events
 }
 
 export interface SaveCommand {
@@ -87,9 +93,6 @@ const FAILED: PlanWarning = {
 };
 
 export class PlanningService {
-  // Successful Saves only, by caller and key.
-  private readonly savedKeys = new IdempotencyStore<PlanV2>();
-
   constructor(private readonly deps: PlanningServiceDeps) {}
 
   // Save v2, in the order of docs/contract/save-plan-v2.md section 3. The
@@ -97,43 +100,47 @@ export class PlanningService {
   // schedule gets no less checking than the agent's draft.
   async save(command: SaveCommand) {
     const { userId, planId, key } = command;
+    const { catalog, planning } = this.deps;
     const body = command.readBody();
     const plan = await this.getPlan(userId, planId);
-    if (plan.ownerId !== userId) {
-      throw new ProblemError("forbidden", "Only the plan's owner can save it");
-    }
 
     const print = fingerprint({ op: "save-v2", planId: plan.id, body });
-    const previous = this.savedKeys.lookup(userId, key, print);
-    if (previous.kind === "reused") {
-      throw new ProblemError(
-        "idempotency-key-reused",
-        "This Idempotency-Key was used for another request",
-      );
-    }
+    const previous = await planning.findSave(userId, key, print);
+    if (previous.kind === "reused") throw keyReused();
     if (previous.kind === "replay") {
       return { replayed: true, plan: previous.response };
     }
 
-    const { proposal, run } = await this.ownProposal(userId, plan.proposalId);
-    const { participants } = run.identity;
+    const { identity, proposal, run } = await this.sourceOf(plan);
+    const { participants } = identity;
     const request = readSaveRequest(body, participants);
-    const { context } = await this.requireFresh(userId, run.identity);
+    const expectedRevision = readRevision(body, plan);
+    if (expectedRevision !== plan.revision) throw revisionConflict();
+    const { context } = await this.requireFresh(userId, identity);
 
     const forecast = await this.forecastOf(context);
-    const { catalog } = this.deps;
     const startedAt = performance.now();
     const violations: (FieldError & Partial<Pick<Violation, "alias">>)[] = [
-      ...selectionViolations(proposal, request.stops),
+      ...(proposal ? selectionViolations(proposal, request.stops) : []),
       ...validatePlan(request.planStops, context, catalog, forecast),
     ];
-    await this.note(run, "save-validated", {
-      planId: plan.id,
-      ok: violations.length === 0,
-      codes: violations.map(({ code }) => code),
-      durationMs: performance.now() - startedAt,
-    });
+    const codes = violations.map(({ code }) => code);
+    if (run) {
+      await this.note(run, "save-validated", {
+        planId: plan.id,
+        ok: violations.length === 0,
+        codes,
+        durationMs: performance.now() - startedAt,
+      });
+    }
+    const { mode } = plan;
+    const ids = { planId: plan.id, runId: run?.id ?? null };
     if (violations.length > 0) {
+      await this.notePlan({
+        ...ids,
+        type: "save-refused",
+        payload: { mode, codes },
+      });
       throw new ProblemError(
         "plan-rejected",
         `The schedule breaks ${violations.length} rule(s)`,
@@ -144,28 +151,69 @@ export class PlanningService {
     const cost = computeCost(request.planStops, context, catalog);
     if (!cost.ok) throw new Error("A valid plan could not be costed");
     const draft = draftContent(
-      {
-        ok: true,
-        counters: run.counters,
-        stops: request.planStops,
-        cost: cost.cost,
-        warning: plan.warning,
-      },
+      { stops: request.planStops, cost: cost.cost, warning: plan.warning },
       participants,
       catalog,
     );
-    const saved = await this.deps.planning.savePlan(
-      plan.id,
-      { ...draft, stops: priced(request.stops, draft) },
-      snapshotOf(run.identity, context),
-    );
-    if (!saved) throw new Error("The plan disappeared");
-    this.savedKeys.remember(userId, key, print, saved);
-    await this.note(run, "plan-saved", {
-      planId: saved.id,
-      detail: `Plan ${saved.id}, revision ${saved.revision}`,
+    const outcome = await planning.savePlan({
+      planId: plan.id,
+      userId,
+      expectedRevision,
+      key,
+      fingerprint: print,
+      content: { ...draft, stops: priced(request.stops, draft) },
+      snapshot: snapshotOf(identity, context),
+    });
+    switch (outcome.kind) {
+      case "replayed":
+        return { replayed: true, plan: outcome.plan };
+      case "key-reused":
+        throw keyReused();
+      case "conflict":
+        throw revisionConflict();
+      case "missing":
+        throw new Error("The plan disappeared");
+    }
+    const saved = outcome.plan;
+    if (run) {
+      await this.note(run, "plan-saved", {
+        planId: saved.id,
+        detail: `Plan ${saved.id}, revision ${saved.revision}`,
+      });
+    }
+    const edits = countEdits(plan.stops, saved.stops);
+    await this.notePlan({
+      ...ids,
+      type: "save-accepted",
+      payload: { mode, revision: saved.revision, edits },
     });
     return { replayed: false, plan: saved };
+  }
+
+  // Manual mode: an empty private draft, with no run and no model.
+  async createManual(userId: number, tripId: number | undefined) {
+    const { tripService, planning } = this.deps;
+    const { identity, context } = await tripService.runInput(userId, tripId);
+    requireDatesToCome(context);
+    const plan = await planning.createManualPlan(identity);
+    await this.notePlan({
+      type: "request-opened",
+      runId: null,
+      planId: plan.id,
+      payload: { mode: "manual", tripId: identity.tripId },
+    });
+    return plan;
+  }
+
+  async planEvents(userId: number, planId: number | undefined) {
+    const { planning, opsViewerIds } = this.deps;
+    const plan =
+      planId !== undefined && opsViewerIds.has(userId)
+        ? await planning.getPlan(planId)
+        : await this.getPlan(userId, planId);
+    if (!plan) throw noSuchPlan();
+    const { run } = await this.sourceOf(plan);
+    return { items: await planning.planEventsOf(plan.id, run?.id ?? null) };
   }
 
   async startRun(userId: number, tripId: number | undefined) {
@@ -173,9 +221,7 @@ export class PlanningService {
       userId,
       tripId,
     );
-    if (context.days.some(({ date }) => date < context.asOf)) {
-      throw new ProblemError("trip-in-past", "A date of this trip has passed");
-    }
+    requireDatesToCome(context);
     const lease = await this.deps.planning.startRun(identity, context);
     if (!lease) throw inProgress();
 
@@ -196,6 +242,12 @@ export class PlanningService {
     }
 
     await this.note(lease.run, "run-started", { detail: `Trip ${tripId}` });
+    await this.notePlan({
+      type: "request-opened",
+      runId: lease.run.id,
+      planId: null,
+      payload: { mode: "agent", tripId: identity.tripId },
+    });
     const result = await this.work(lease, (record) =>
       this.deps.agent.propose(context, record),
     );
@@ -304,7 +356,26 @@ export class PlanningService {
         ? undefined
         : await this.deps.planning.getPlan(planId);
     if (plan && (await this.canSeePlan(userId, plan))) return plan;
-    throw new ProblemError("not-found", "No such plan");
+    throw noSuchPlan();
+  }
+
+  // Where a plan came from: its run and proposal, or for a manual plan only
+  // the participants it was created with. The caller has checked access.
+  private async sourceOf(plan: PlanV2): Promise<{
+    identity: RunIdentity;
+    proposal: Proposal | null;
+    run: PlanningRun | null;
+  }> {
+    const { planning } = this.deps;
+    if (plan.proposalId === null) {
+      const identity = await planning.manualIdentityOf(plan.id);
+      if (!identity) throw new Error("A manual plan has no participants");
+      return { identity, proposal: null, run: null };
+    }
+    const proposal = await planning.getProposal(plan.proposalId);
+    if (!proposal) throw new Error("The plan's proposal disappeared");
+    const run = await this.runOf(proposal.runId);
+    return { identity: run.identity, proposal, run };
   }
 
   // Whoever can see the run's plan can read its log, so after Save the group
@@ -407,9 +478,16 @@ export class PlanningService {
     try {
       await this.deps.planning.note(run.id, event);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "unknown error";
-      const line = { level: "error", service: "api", id: run.id, type, reason };
-      console.error(JSON.stringify(line));
+      reportLostEvent(run.id, type, error);
+    }
+  }
+
+  // The same for the events of docs/contract/schedules.md.
+  private async notePlan(event: PlanEvent) {
+    try {
+      await this.deps.planning.notePlan(event);
+    } catch (error) {
+      reportLostEvent(event.runId ?? event.planId, event.type, error);
     }
   }
 
@@ -496,6 +574,36 @@ export class PlanningService {
     }
     return input;
   }
+}
+
+function reportLostEvent(id: number | null, type: string, error: unknown) {
+  const reason = error instanceof Error ? error.message : "unknown error";
+  const line = { level: "error", service: "api", id, type, reason };
+  console.error(JSON.stringify(line));
+}
+
+function requireDatesToCome({ asOf, days }: TripContext) {
+  if (days.some(({ date }) => date < asOf)) {
+    throw new ProblemError("trip-in-past", "A date of this trip has passed");
+  }
+}
+
+function noSuchPlan(): ProblemError {
+  return new ProblemError("not-found", "No such plan");
+}
+
+function keyReused(): ProblemError {
+  return new ProblemError(
+    "idempotency-key-reused",
+    "This Idempotency-Key was used for another request",
+  );
+}
+
+function revisionConflict(): ProblemError {
+  return new ProblemError(
+    "revision-conflict",
+    "Someone else saved this schedule after you opened it",
+  );
 }
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);

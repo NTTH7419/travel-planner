@@ -2,8 +2,15 @@
 // method finishes before it yields, so it behaves as one transaction.
 
 import { randomUUID } from "node:crypto";
+import { IdempotencyStore, type KeyLookup } from "../shared/idempotency.js";
 import { pageOf, type Page, type PageRequest } from "../shared/input.js";
 import type { RunIdentity, TripContext } from "../trips/trip.context.js";
+import {
+  storedEvent,
+  type PlanEvent,
+  type StoredPlanEvent,
+} from "./plan-events.js";
+import { draftPlan, emptyContent, savedPlan } from "./planning.model.js";
 import type {
   PlanningRun,
   PlanV2,
@@ -11,7 +18,6 @@ import type {
   PlanWarning,
   Proposal,
   ProposalContent,
-  RequestSnapshot,
   RunCounters,
   RunOutcome,
   RunStatus,
@@ -22,6 +28,8 @@ import {
   type PlanningStore,
   type RunEvent,
   type RunLease,
+  type SaveCommit,
+  type SaveOutcome,
   type StoredEvent,
 } from "./planning.store.js";
 
@@ -40,6 +48,7 @@ interface StoredLease {
 interface StoredPlan {
   readonly plan: PlanV2;
   readonly groupId: number | null;
+  readonly identity?: RunIdentity; // only on a plan made by hand
 }
 
 function withoutRequest(run: PlanningRun): RunOutcome {
@@ -60,6 +69,8 @@ export class MemoryPlanningStore implements PlanningStore {
   private readonly events = new Map<number, StoredEvent[]>();
   private readonly proposals = new Map<number, Proposal>();
   private readonly plans = new Map<number, StoredPlan>();
+  private readonly planEvents: StoredPlanEvent[] = [];
+  private readonly savedKeys = new IdempotencyStore<PlanV2>();
 
   constructor(private readonly now: () => Date = () => new Date()) {}
 
@@ -157,19 +168,8 @@ export class MemoryPlanningStore implements PlanningStore {
     if (!this.holds(lease, "building")) return undefined;
     const { identity, proposalId } = lease.run;
     if (proposalId === null) return undefined;
-    const plan: PlanV2 = {
-      ...content,
-      id: this.plans.size + 1,
-      tripId: identity.tripId,
-      ownerId: identity.ownerId,
-      datasetVersionId: identity.datasetVersionId,
-      proposalId,
-      tripRevision: identity.tripRevision,
-      status: "draft",
-      revision: 0,
-      savedAt: null,
-      requestSnapshot: null,
-    };
+    const id = this.plans.size + 1;
+    const plan = draftPlan(id, identity, proposalId, content);
     this.plans.set(plan.id, { plan, groupId: identity.groupId });
     this.raise(lease.run.id, counters);
     this.update(lease.run.id, {
@@ -212,24 +212,57 @@ export class MemoryPlanningStore implements PlanningStore {
     return confirmed;
   }
 
-  async savePlan(
-    planId: number,
-    content: PlanV2Content,
-    snapshot: RequestSnapshot,
-  ): Promise<PlanV2 | undefined> {
-    const stored = this.plans.get(planId);
-    if (!stored) return undefined;
-    const plan: PlanV2 = {
-      ...stored.plan,
-      ...content,
-      tripRevision: snapshot.tripRevision,
-      status: "saved",
-      revision: stored.plan.revision + 1,
-      savedAt: this.now().toISOString(),
-      requestSnapshot: snapshot,
-    };
-    this.plans.set(planId, { ...stored, plan });
+  async createManualPlan(identity: RunIdentity): Promise<PlanV2> {
+    const id = this.plans.size + 1;
+    const plan = draftPlan(id, identity, null, emptyContent(identity));
+    this.plans.set(id, { plan, groupId: identity.groupId, identity });
     return plan;
+  }
+
+  async manualIdentityOf(planId: number): Promise<RunIdentity | undefined> {
+    return this.plans.get(planId)?.identity;
+  }
+
+  async savePlan(commit: SaveCommit): Promise<SaveOutcome> {
+    const { planId, userId, key, fingerprint } = commit;
+    const stored = this.plans.get(planId);
+    if (!stored) return { kind: "missing" };
+    const found = this.savedKeys.lookup(userId, key, fingerprint);
+    if (found.kind === "replay") {
+      return { kind: "replayed", plan: found.response };
+    }
+    if (found.kind === "reused") return { kind: "key-reused" };
+    if (stored.plan.revision !== commit.expectedRevision) {
+      return { kind: "conflict" };
+    }
+    const { content, snapshot } = commit;
+    const at = this.now().toISOString();
+    const plan = savedPlan(stored.plan, content, snapshot, userId, at);
+    this.savedKeys.remember(userId, key, fingerprint, plan);
+    this.plans.set(planId, { ...stored, plan });
+    return { kind: "saved", plan };
+  }
+
+  async findSave(
+    userId: number,
+    key: string,
+    fingerprint: string,
+  ): Promise<KeyLookup<PlanV2>> {
+    return this.savedKeys.lookup(userId, key, fingerprint);
+  }
+
+  async notePlan(event: PlanEvent): Promise<void> {
+    this.planEvents.push(storedEvent(event, this.now().toISOString()));
+  }
+
+  async planEventsOf(
+    planId: number,
+    runId: number | null,
+  ): Promise<StoredPlanEvent[]> {
+    return this.planEvents.filter(
+      (event) =>
+        event.planId === planId || (runId !== null && event.runId === runId),
+    );
   }
 
   async countRunsSince(ownerId: number, since: string): Promise<number> {

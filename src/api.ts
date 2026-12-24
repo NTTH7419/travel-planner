@@ -69,7 +69,8 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
   app.register(tripRoutes, { prefix, authenticate, service: tripService });
 
   if (deps.planning) {
-    const { store, agent, catalog, weather, runsPerDay } = deps.planning;
+    const { store, agent, catalog, weather, runsPerDay, opsViewerIds } =
+      deps.planning;
     const planningService = new PlanningService({
       planning: store,
       agent,
@@ -79,6 +80,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
       groups: deps.groups,
       weather,
       runsPerDay,
+      opsViewerIds,
     });
     app.register(planningRoutes, { authenticate, service: planningService });
     app.register(observabilityRoutes, {
@@ -87,7 +89,7 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
       service: new ObservabilityService({
         planning: store,
         planningService,
-        opsViewerIds: deps.planning.opsViewerIds,
+        opsViewerIds,
         now: deps.now,
       }),
     });
