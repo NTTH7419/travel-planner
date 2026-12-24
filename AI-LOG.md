@@ -549,3 +549,14 @@
 - **Caught on the way:** the first rollback dialog showed an empty target, so it was cancelled and started again from the right deployment. `PA5.md` now says to check the commit in the dialog.
 - **The assistant got wrong:** it wrote that the SLO is checked every 15 minutes, because the workflow says so. The list of runs showed GitHub had started it three times in a day. `PA5.md` now gives the real times.
 - **Verification:** `check:deployment` passed its 7 checks before, during and after the rollback.
+
+## 2026-12-24 — PA#5 Schedules: agent against manual mode (A4)
+
+- **Tool:** Claude Code (Claude Opus 5.6).
+- **Asked for:** part A4 of Role A in the PA#5 task split: the ten requests, a script that works out the times from the plan events, and `docs/manual-vs-agent.md`.
+- **Kept:** the user accepted the request list and had the assistant create its trips on the deployment. The runs themselves were made by the three members of the team.
+- **Changed:** the user threw out the first manual run of r03 and did it again.
+- **Rejected:** None.
+- **The assistant got wrong:** its first minimum of three stops did not fit r01, where a third stop at the default times ends after the request does; the `save-refused` events showed it, and the minimum was lowered. Its script for the trips did not recognise the ones it had made and created three twice. It also said that suggesting places to the user could only make the manual run faster; the event times showed minutes spent waiting for the answer, so that run was left out.
+- **Result:** the median of agent time ÷ manual time is 0.60, so the target of at most half is missed. It is reported as it is.
+- **Verification:** `npm run compare:modes` prints the table from the raw events. `npm run lint`, `npm run format:check`, `npm run typecheck` and `npm test` passed.

@@ -6,7 +6,7 @@ AI Travel Planner, class 23KTPM1. Submitted commit: the `pa5` tag.
 - **Version:** the footer of every page, and
   [/revision.txt](https://travelplanner-fit.vercel.app/revision.txt), show the
   deployed commit. It equals `git rev-parse pa5^{commit}`.
-- **Walkthrough recording:** _link added by role B before tagging._
+- **Walkthrough recording:** [Google Drive folder](https://drive.google.com/drive/folders/1hS3V_eE2idnXXASUsZtXOzVXAaiRlvui), recorded after the tag.
 - **Accounts:** in `ACCESS.md`, inside the zip and never committed.
 
 ## 1. Deployment
@@ -88,8 +88,8 @@ holiday and the hours with more than a 60% chance of rain, from Open-Meteo.
 
 All three are our own pages over the run events in PostgreSQL
 ([contract](docs/contract/observability.md)). The dashboard needs no
-account. A trace needs one that may see the run: whoever started it, its group
-after Save, or the ops account of `ACCESS.md`.
+account. A trace needs one that may see the run: whoever started it, or any
+member of its group after Save. The accounts are in `ACCESS.md`.
 
 | To see                      | Open                                                                                               |
 | --------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -149,7 +149,9 @@ and 1,937 out, $0.0055 at list price, about 140 VND, and 0 VND billed.
 
 ## 4. Agent against manual mode
 
-_Role A:_ [docs/manual-vs-agent.md](docs/manual-vs-agent.md).
+Missed: over ten requests the median of agent time ÷ manual time is 0.60, and
+the target is at most 0.50. The times come from our own events:
+[docs/manual-vs-agent.md](docs/manual-vs-agent.md).
 
 ## 5. Post-mortem
 

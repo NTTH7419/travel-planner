@@ -1,0 +1,173 @@
+[
+  {
+    "id": "r01",
+    "person": "Lê Huy Toàn",
+    "basedOn": "d12",
+    "dates": ["2026-12-25"],
+    "hours": {
+      "from": "07:30",
+      "to": "11:30"
+    },
+    "startingPoint": "p030",
+    "budget": 100000,
+    "account": "Member 3",
+    "first": "agent",
+    "trip": 8,
+    "agentPlan": 6,
+    "manualPlan": 9,
+    "agentTrip": 5
+  },
+  {
+    "id": "r02",
+    "person": "Lê Huy Toàn",
+    "basedOn": "d01",
+    "dates": ["2026-12-28"],
+    "hours": {
+      "from": "08:00",
+      "to": "18:00"
+    },
+    "startingPoint": "p014",
+    "budget": 300000,
+    "account": "Member 3",
+    "first": "agent",
+    "trip": 9,
+    "agentPlan": 8,
+    "manualPlan": 22
+  },
+  {
+    "id": "r03",
+    "person": "Lê Huy Toàn",
+    "basedOn": "d05",
+    "dates": ["2026-12-25"],
+    "hours": {
+      "from": "17:00",
+      "to": "23:30"
+    },
+    "startingPoint": "p017",
+    "budget": 600000,
+    "account": "Member 3",
+    "first": "manual",
+    "trip": 10,
+    "agentPlan": 17,
+    "manualPlan": 14
+  },
+  {
+    "id": "r04",
+    "person": "Lê Huy Toàn",
+    "basedOn": "d06",
+    "dates": ["2026-12-30"],
+    "hours": {
+      "from": "07:00",
+      "to": "12:00"
+    },
+    "startingPoint": "p020",
+    "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
+    "account": "Member 3",
+    "first": "manual",
+    "trip": 15,
+    "agentPlan": 27,
+    "manualPlan": 25
+  },
+  {
+    "id": "r05",
+    "person": "Lê Huy Toàn",
+    "basedOn": "d02",
+    "dates": ["2026-12-26"],
+    "hours": {
+      "from": "09:00",
+      "to": "21:00"
+    },
+    "startingPoint": "p079",
+    "budget": 150000,
+    "account": "Member 3",
+    "first": "agent",
+    "trip": 11,
+    "agentPlan": 18,
+    "manualPlan": 19
+  },
+  {
+    "id": "r06",
+    "person": "Phùng Ngọc Tuấn",
+    "basedOn": "d11",
+    "dates": ["2026-12-26"],
+    "hours": {
+      "from": "17:00",
+      "to": "22:00"
+    },
+    "startingPoint": "p017",
+    "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
+    "account": "Member 1 (manual), Member 4 (agent)",
+    "first": "manual",
+    "trip": 16,
+    "agentPlan": 32,
+    "manualPlan": 15
+  },
+  {
+    "id": "r07",
+    "person": "Lê Huy Toàn",
+    "basedOn": "d09",
+    "dates": ["2026-12-31"],
+    "hours": {
+      "from": "13:00",
+      "to": "22:00"
+    },
+    "startingPoint": "p099",
+    "budget": 350000,
+    "account": "Member 4",
+    "first": "agent",
+    "trip": 12,
+    "agentPlan": 30,
+    "manualPlan": 31
+  },
+  {
+    "id": "r08",
+    "person": "Hồ Tấn Quốc",
+    "basedOn": "d07",
+    "dates": ["2026-12-31"],
+    "hours": {
+      "from": "09:00",
+      "to": "17:00"
+    },
+    "startingPoint": "p016",
+    "budget": 500000,
+    "account": "Member 4",
+    "first": "manual",
+    "trip": 13,
+    "agentPlan": 20,
+    "manualPlan": 16
+  },
+  {
+    "id": "r09",
+    "person": "Hồ Tấn Quốc",
+    "basedOn": "d03",
+    "dates": ["2026-12-29"],
+    "hours": {
+      "from": "09:00",
+      "to": "20:00"
+    },
+    "startingPoint": "p017",
+    "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
+    "account": "Member 4",
+    "first": "agent",
+    "trip": 17,
+    "agentPlan": 23,
+    "manualPlan": 24
+  },
+  {
+    "id": "r10",
+    "person": "Hồ Tấn Quốc",
+    "basedOn": "d10",
+    "dates": ["2026-12-28", "2026-12-29"],
+    "hours": {
+      "from": "08:00",
+      "to": "17:00"
+    },
+    "startingPoint": "p004",
+    "budget": 700000,
+    "account": "Member 4",
+    "first": "manual",
+    "trip": 14,
+    "agentPlan": 29,
+    "manualPlan": 26
+  }
+]
