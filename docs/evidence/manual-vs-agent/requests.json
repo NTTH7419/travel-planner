@@ -12,8 +12,8 @@
     "account": "Member 3",
     "first": "agent",
     "trip": 8,
-    "agentPlan": null,
-    "manualPlan": null,
+    "agentPlan": 6,
+    "manualPlan": 9,
     "agentTrip": 5
   },
   {
@@ -29,8 +29,8 @@
     "account": "Member 3",
     "first": "agent",
     "trip": 9,
-    "agentPlan": null,
-    "manualPlan": null
+    "agentPlan": 8,
+    "manualPlan": 22
   },
   {
     "id": "r03",
@@ -45,8 +45,8 @@
     "account": "Member 3",
     "first": "manual",
     "trip": 10,
-    "agentPlan": null,
-    "manualPlan": null
+    "agentPlan": 17,
+    "manualPlan": 14
   },
   {
     "id": "r04",
@@ -61,8 +61,8 @@
     "account": "Member 3",
     "first": "manual",
     "trip": 15,
-    "agentPlan": null,
-    "manualPlan": null
+    "agentPlan": 27,
+    "manualPlan": 25
   },
   {
     "id": "r05",
@@ -77,8 +77,8 @@
     "account": "Member 3",
     "first": "agent",
     "trip": 11,
-    "agentPlan": null,
-    "manualPlan": null
+    "agentPlan": 18,
+    "manualPlan": 19
   },
   {
     "id": "r06",
@@ -90,11 +90,11 @@
     },
     "startingPoint": "p017",
     "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
-    "account": "Member 4",
+    "account": "Member 1 (manual), Member 4 (agent)",
     "first": "manual",
     "trip": 16,
-    "agentPlan": null,
-    "manualPlan": null
+    "agentPlan": 32,
+    "manualPlan": 15
   },
   {
     "id": "r07",
@@ -109,8 +109,8 @@
     "account": "Member 4",
     "first": "agent",
     "trip": 12,
-    "agentPlan": null,
-    "manualPlan": null
+    "agentPlan": 30,
+    "manualPlan": 31
   },
   {
     "id": "r08",
@@ -125,8 +125,8 @@
     "account": "Member 4",
     "first": "manual",
     "trip": 13,
-    "agentPlan": null,
-    "manualPlan": null
+    "agentPlan": 20,
+    "manualPlan": 16
   },
   {
     "id": "r09",
@@ -141,8 +141,8 @@
     "account": "Member 4",
     "first": "agent",
     "trip": 17,
-    "agentPlan": null,
-    "manualPlan": null
+    "agentPlan": 23,
+    "manualPlan": 24
   },
   {
     "id": "r10",
@@ -157,7 +157,7 @@
     "account": "Member 4",
     "first": "manual",
     "trip": 14,
-    "agentPlan": null,
-    "manualPlan": null
+    "agentPlan": 29,
+    "manualPlan": 26
   }
 ]
