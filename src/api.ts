@@ -17,6 +17,9 @@ import type { ReleaseStore } from "./places/release.store.js";
 import { planningRoutes } from "./plans/planning.routes.js";
 import { PlanningService } from "./plans/planning.service.js";
 import type { PlanningStore } from "./plans/planning.store.js";
+import { postRoutes } from "./posts/post.routes.js";
+import { PostService } from "./posts/post.service.js";
+import type { PostStore } from "./posts/post.store.js";
 import { profileRoutes } from "./profile/profile.routes.js";
 import { ProfileService } from "./profile/profile.service.js";
 import type { ProfileStore } from "./profile/profile.store.js";
@@ -30,6 +33,7 @@ export interface ApiDeps {
   releases: ReleaseStore;
   places: PlaceCatalogStore;
   profiles: ProfileStore;
+  posts: PostStore;
   groups: GroupStore;
   trips: TripStore;
   now: () => Date;
@@ -54,6 +58,11 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     prefix,
     authenticate,
     service: new ProfileService(deps.profiles, deps.releases),
+  });
+  app.register(postRoutes, {
+    prefix,
+    authenticate,
+    service: new PostService(deps.posts, deps.profiles, deps.now),
   });
   app.register(groupRoutes, {
     prefix,

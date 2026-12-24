@@ -21,6 +21,7 @@ import type { Plan } from "./plans/plan.model.js";
 import { planRoutes } from "./plans/plan.routes.js";
 import { PlanService } from "./plans/plan.service.js";
 import { seedPlans } from "./plans/plan.store.js";
+import { MemoryPostStore } from "./posts/post.store.js";
 import { MemoryPlanningStore } from "./plans/planning.memory-store.js";
 import { seedProfiles } from "./profile/profile.store.js";
 import { createHttpApp } from "./shared/http.js";
@@ -50,6 +51,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     releases: new FileReleaseStore(),
     places: new FilePlaceCatalog(),
     profiles,
+    posts: new MemoryPostStore((userId) => profiles.nameOf(userId)),
     groups: seedGroups((userId) => profiles.nameOf(userId)),
     trips: seedTrips(),
     now,
