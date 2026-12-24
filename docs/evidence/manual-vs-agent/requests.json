@@ -1,0 +1,152 @@
+[
+  {
+    "id": "r01",
+    "basedOn": "d12",
+    "dates": ["2026-12-25"],
+    "hours": {
+      "from": "07:30",
+      "to": "11:30"
+    },
+    "startingPoint": "p030",
+    "budget": 100000,
+    "account": "Member 3",
+    "first": "agent",
+    "agentPlan": null,
+    "manualPlan": null
+  },
+  {
+    "id": "r02",
+    "basedOn": "d01",
+    "dates": ["2026-12-28"],
+    "hours": {
+      "from": "08:00",
+      "to": "18:00"
+    },
+    "startingPoint": "p014",
+    "budget": 300000,
+    "account": "Member 3",
+    "first": "manual",
+    "agentPlan": null,
+    "manualPlan": null
+  },
+  {
+    "id": "r03",
+    "basedOn": "d05",
+    "dates": ["2026-12-25"],
+    "hours": {
+      "from": "17:00",
+      "to": "23:30"
+    },
+    "startingPoint": "p017",
+    "budget": 600000,
+    "account": "Member 3",
+    "first": "agent",
+    "agentPlan": null,
+    "manualPlan": null
+  },
+  {
+    "id": "r04",
+    "basedOn": "d06",
+    "dates": ["2026-12-30"],
+    "hours": {
+      "from": "07:00",
+      "to": "12:00"
+    },
+    "startingPoint": "p020",
+    "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
+    "account": "Member 3",
+    "first": "manual",
+    "agentPlan": null,
+    "manualPlan": null
+  },
+  {
+    "id": "r05",
+    "basedOn": "d02",
+    "dates": ["2026-12-26"],
+    "hours": {
+      "from": "09:00",
+      "to": "21:00"
+    },
+    "startingPoint": "p079",
+    "budget": 150000,
+    "account": "Member 3",
+    "first": "agent",
+    "agentPlan": null,
+    "manualPlan": null
+  },
+  {
+    "id": "r06",
+    "basedOn": "d11",
+    "dates": ["2026-12-26"],
+    "hours": {
+      "from": "17:00",
+      "to": "22:00"
+    },
+    "startingPoint": "p017",
+    "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
+    "account": "Member 4",
+    "first": "manual",
+    "agentPlan": null,
+    "manualPlan": null
+  },
+  {
+    "id": "r07",
+    "basedOn": "d09",
+    "dates": ["2026-12-31"],
+    "hours": {
+      "from": "13:00",
+      "to": "22:00"
+    },
+    "startingPoint": "p099",
+    "budget": 350000,
+    "account": "Member 4",
+    "first": "agent",
+    "agentPlan": null,
+    "manualPlan": null
+  },
+  {
+    "id": "r08",
+    "basedOn": "d07",
+    "dates": ["2026-12-31"],
+    "hours": {
+      "from": "09:00",
+      "to": "17:00"
+    },
+    "startingPoint": "p016",
+    "budget": 500000,
+    "account": "Member 4",
+    "first": "manual",
+    "agentPlan": null,
+    "manualPlan": null
+  },
+  {
+    "id": "r09",
+    "basedOn": "d03",
+    "dates": ["2026-12-29"],
+    "hours": {
+      "from": "09:00",
+      "to": "20:00"
+    },
+    "startingPoint": "p017",
+    "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
+    "account": "Member 4",
+    "first": "agent",
+    "agentPlan": null,
+    "manualPlan": null
+  },
+  {
+    "id": "r10",
+    "basedOn": "d10",
+    "dates": ["2026-12-28", "2026-12-29"],
+    "hours": {
+      "from": "08:00",
+      "to": "17:00"
+    },
+    "startingPoint": "p004",
+    "budget": 700000,
+    "account": "Member 4",
+    "first": "manual",
+    "agentPlan": null,
+    "manualPlan": null
+  }
+]

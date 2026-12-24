@@ -19,6 +19,7 @@
     "check:deployment": "tsx scripts/check-deployment.ts",
     "attack": "tsx scripts/attack.ts",
     "attack:pa4": "tsx scripts/attack-pa4.ts",
+    "compare:modes": "tsx scripts/manual-vs-agent.ts",
     "db:migrate": "tsx src/database/cli.ts migrate",
     "catalog:check": "tsx src/database/cli.ts check",
     "catalog:import": "tsx src/database/cli.ts import",
