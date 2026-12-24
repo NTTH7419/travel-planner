@@ -202,6 +202,14 @@ export default function PlanPage({
           </>
         )}
         <Link to={`/plans/${plan.id}/events`}>Events of this plan</Link>
+        {saved && (
+          <>
+            {" · "}
+            <Link to={`/plans/${plan.id}/reports`}>
+              Report a problem with a stop
+            </Link>
+          </>
+        )}
       </p>
 
       <h2>Weather and holidays</h2>

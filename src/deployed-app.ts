@@ -24,6 +24,7 @@ import { PostgresReleaseStore } from "./places/release.postgres.js";
 import { publishedCatalog } from "./places/published-catalog.js";
 import { PostgresPlanningStore } from "./plans/planning.postgres.js";
 import { PostgresProfileStore } from "./profile/profile.postgres.js";
+import { PostgresReportStore } from "./reports/report.postgres.js";
 import { createHttpApp, type HttpOptions } from "./shared/http.js";
 import { PostgresTripStore } from "./trips/trip.postgres.js";
 import { PostgresVisitStore } from "./visits/visit.postgres.js";
@@ -86,6 +87,7 @@ export function createDeployedApp(
     publicOrigin: options.publicOrigin ?? env.PUBLIC_ORIGIN ?? PUBLIC_ORIGIN,
     planning: {
       store: new PostgresPlanningStore(database, now),
+      reports: new PostgresReportStore(database),
       agent: createAgent({
         catalog,
         weather,
