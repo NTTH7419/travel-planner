@@ -14,6 +14,14 @@ application resource IDs remain numeric. This explicitly supersedes the
 previous numeric-catalog draft before v2 implementation.
 Published data, checker and dev files are never changed by this revision.
 
+**Changed for PA#5, 24 December 2026:** scope part 7 asks that a group edits a
+saved schedule together without losing a change silently, and part 6 adds plans
+made by hand. So any current member may now Save a plan that is already saved
+(only its owner could, with 403 for the rest), the body carries the `revision`
+it was edited from, and PlanV2 gains `mode` and `updatedBy` and a nullable
+`proposalId`. The `forbidden` problem is gone: no caller can reach it.
+Plans made by hand are in [schedules](schedules.md#2-manual-mode).
+
 ## 1. Scope, creation gate and visibility
 
 A PA#3 plan belongs to a persisted trip and its pinned dataset. Its owner
@@ -33,6 +41,8 @@ those endpoints are implemented; this file does not invent a creation
 endpoint or permit inserting a client-supplied plan through Save.
 
 Only an explicit successful Save by the plan owner changes draft to saved.
+Once a group plan is saved, any current member may Save changes to it. Its
+owner stays the same.
 A group saved plan is visible to current members of that group; personal
 saved plans remain owner-only. A group caller who ceased membership loses
 access, including the original owner. Shared reads/lists must apply these
@@ -42,7 +52,7 @@ Their endpoint contracts must be specified before implementing those routes.
 | Caller                           | Draft    | Saved personal | Saved group |
 | -------------------------------- | -------- | -------------- | ----------- |
 | Owner, still authorized for trip | May Save | May Save       | May Save    |
-| Another current group member     | 404      | 404            | 403 on Save |
+| Another current group member     | 404      | 404            | May Save    |
 | Anyone else                      | 404      | 404            | 404         |
 
 ## 2. Request and response
@@ -52,10 +62,16 @@ Their endpoint contracts must be specified before implementing those routes.
 Authenticate `Authorization: Bearer <token>`. Require `Idempotency-Key` of
 1-255 characters and `Content-Type: application/json`. Path planId is a
 canonical positive integer through 2147483647; malformed IDs use hidden/
-missing 404. Body is `{stops: StopInput[]}`; prices and totals supplied by
+missing 404. Body is `{revision, stops: StopInput[]}`; prices and totals supplied by
 the client are ignored and never authoritative. Unknown HTTP fields are
 ignored (unlike strict model tool arguments). Fingerprint the full parsed
 body, including ignored fields, for idempotency as in v1.
+
+`revision` is the plan's revision the edit started from, a whole number from 0. It may be left out only while the plan is a draft. A saved plan without it
+is 400 `validation` at `/revision`: the server could not tell whether the
+caller saw the latest schedule. When it is not the plan's current revision,
+the answer is `revision-conflict` and nothing changes; the caller reads the
+plan again, where `updatedBy` names who saved it.
 
 | Stop/item field      | Rule                                                                                                                                                      |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -118,8 +134,10 @@ Return 200 PlanV2 with all required fields:
 
 | Field                                                       | Meaning                                                                                                                                                   |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `tripId`, `ownerId`, `datasetVersionId`, `proposalId` | Numeric resource IDs, resolved by backend.                                                                                                                |
+| `id`, `tripId`, `ownerId`, `datasetVersionId`, `proposalId` | Numeric resource IDs, resolved by backend. `proposalId` is null on a manual plan.                                                                         |
 | `status`, `revision`, `savedAt`                             | Saved status, revision incremented once, UTC save timestamp. Draft resources start revision 0 with null savedAt.                                          |
+| `mode`                                                      | `agent` or `manual`: how the plan was started. It never changes.                                                                                          |
+| `updatedBy`                                                 | User ID of the last successful Save, null on a draft.                                                                                                     |
 | `tripRevision`                                              | Current request revision validated by this Save.                                                                                                          |
 | `stops`                                                     | Submitted stops with normalized qty/explicit recipients and server price snapshot `priceVnd` on each line.                                                |
 | `memberCosts`                                               | `{userId,costVnd}[]`, all current participants sorted by userId, including zero costs.                                                                    |
@@ -145,19 +163,19 @@ lines as the group total: v2 also multiplies by recipient count through
 Use `sendProblem`, `application/problem+json` and the prefix
 `https://travel-planner.example/problems/`:
 
-| Slug                      | Status | Title                          | Condition                                                                                                                                                 |
-| ------------------------- | ------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unauthenticated`         | 401    | Not signed in                  | Invalid/missing token; WWW-Authenticate: Bearer.                                                                                                          |
-| `idempotency-key-missing` | 400    | Idempotency-Key required       | Key missing/empty/over 255 characters.                                                                                                                    |
-| `invalid-json`            | 400    | Malformed JSON                 | Body cannot be parsed.                                                                                                                                    |
-| `not-found`               | 404    | Not found                      | Missing/hidden/malformed plan path.                                                                                                                       |
-| `forbidden`               | 403    | Not allowed                    | Caller sees saved group plan but is not its owner.                                                                                                        |
-| `idempotency-key-reused`  | 422    | Idempotency-Key reused         | Caller already used key for another operation/plan/body.                                                                                                  |
-| `validation`              | 400    | Invalid request                | Body schema, timestamps, recipients or unsafe numeric values.                                                                                             |
-| `stale-context`           | 409    | Planning context changed       | Trip revision, confirmed selection, dataset or participant mapping differs from this plan's confirmed source context; restart proposal/confirmation flow. |
-| `plan-rejected`           | 422    | Plan rejected by the validator | One or more shared schedule/selection rules fail.                                                                                                         |
-| `weather-unavailable`     | 503    | Weather unavailable            | Required in-window weather cannot be obtained completely; no silent dry default.                                                                          |
-| `internal`                | 500    | Internal error                 | Unexpected failure.                                                                                                                                       |
+| Slug                      | Status | Title                            | Condition                                                                                                                                                 |
+| ------------------------- | ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unauthenticated`         | 401    | Not signed in                    | Invalid/missing token; WWW-Authenticate: Bearer.                                                                                                          |
+| `idempotency-key-missing` | 400    | Idempotency-Key required         | Key missing/empty/over 255 characters.                                                                                                                    |
+| `invalid-json`            | 400    | Malformed JSON                   | Body cannot be parsed.                                                                                                                                    |
+| `not-found`               | 404    | Not found                        | Missing/hidden/malformed plan path.                                                                                                                       |
+| `revision-conflict`       | 409    | Schedule changed by someone else | The plan was saved since the revision in the body.                                                                                                        |
+| `idempotency-key-reused`  | 422    | Idempotency-Key reused           | Caller already used key for another operation/plan/body.                                                                                                  |
+| `validation`              | 400    | Invalid request                  | Body schema, timestamps, recipients or unsafe numeric values.                                                                                             |
+| `stale-context`           | 409    | Planning context changed         | Trip revision, confirmed selection, dataset or participant mapping differs from this plan's confirmed source context; restart proposal/confirmation flow. |
+| `plan-rejected`           | 422    | Plan rejected by the validator   | One or more shared schedule/selection rules fail.                                                                                                         |
+| `weather-unavailable`     | 503    | Weather unavailable              | Required in-window weather cannot be obtained completely; no silent dry default.                                                                          |
+| `internal`                | 500    | Internal error                   | Unexpected failure.                                                                                                                                       |
 
 Hidden/missing/malformed resources share detail `No such plan`; internal
 detail is `Something went wrong on our side`. Include all applicable
@@ -172,13 +190,15 @@ Check in this order, stopping at the first failing stage:
 
 1. Authenticate, then validate the idempotency header.
 2. Parse JSON or return invalid-json.
-3. Resolve plan/current visibility or 404, then require owner or 403.
+3. Resolve plan/current visibility or 404. A draft is visible to its owner
+   only.
 4. Lookup caller's successful idempotency record; replay exactly or reject
    reuse. A retry of an already successful Save does not revalidate a changed
    budget/trip or acquire new weather, provided current access still holds.
 5. Validate the complete body structure against the plan's recorded
    participant mapping; collect schema errors without running domain checks.
-6. Check persisted confirmation, trip revision, dataset and current participant
+   Then compare `revision` with the plan's: a mismatch is revision-conflict.
+6. Check persisted confirmation (not on a manual plan, which has none), trip revision, dataset and current participant
    set/mapping. Missing confirmation or any changed source context is 409;
    do not let a client replace that context or silently drop a new member.
 7. Validate against current caps/total (or personal amount), current local
@@ -188,7 +208,7 @@ Check in this order, stopping at the first failing stage:
    acquired, return 503 without mutation; do not claim the plan is validated.
    With weather available, return all applicable violations together as 422.
 8. In a consistent transaction, recheck visibility, source context, budget,
-   participants and idempotency key, rerun affected checks against that locked
+   participants, idempotency key and `revision`, rerun affected checks against that locked
    context and commit the saved revision/snapshots/idempotency result atomically.
 
 No transaction is held during external weather/model requests. Acquire
@@ -229,7 +249,8 @@ HTTP behavior with fake auth/weather/model and independent state. Cover:
   isolation, numeric HTTP IDs versus alias-only tools, exact bidirectional
   mapping of asymmetric/zero costs and recipients, alias/recipient scope and per-recipient
   quantities/defaults; all shared schedule/cost/rain rules and boundary cases;
-- personal saved privacy, group draft 404 equality, nonowner saved 403,
+- personal saved privacy, group draft 404 equality, a member's Save of a
+  saved plan, two Saves from one revision,
   removal of membership and current participant changes;
 - confirmed proposal required, pin/remove enforcement, no departure pin,
   stale trip/dataset/participant context and cap/total changes before Save;
