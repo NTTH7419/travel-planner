@@ -11,6 +11,7 @@
     "budget": 100000,
     "account": "Member 3",
     "first": "agent",
+    "trip": 8,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -26,6 +27,7 @@
     "budget": 300000,
     "account": "Member 3",
     "first": "manual",
+    "trip": 9,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -41,6 +43,7 @@
     "budget": 600000,
     "account": "Member 3",
     "first": "agent",
+    "trip": 10,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -56,6 +59,7 @@
     "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
     "account": "Member 3",
     "first": "manual",
+    "trip": null,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -71,6 +75,7 @@
     "budget": 150000,
     "account": "Member 3",
     "first": "agent",
+    "trip": 11,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -86,6 +91,7 @@
     "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
     "account": "Member 4",
     "first": "manual",
+    "trip": null,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -101,6 +107,7 @@
     "budget": 350000,
     "account": "Member 4",
     "first": "agent",
+    "trip": 12,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -116,6 +123,7 @@
     "budget": 500000,
     "account": "Member 4",
     "first": "manual",
+    "trip": 13,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -131,6 +139,7 @@
     "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
     "account": "Member 4",
     "first": "agent",
+    "trip": null,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -146,6 +155,7 @@
     "budget": 700000,
     "account": "Member 4",
     "first": "manual",
+    "trip": 14,
     "agentPlan": null,
     "manualPlan": null
   }
