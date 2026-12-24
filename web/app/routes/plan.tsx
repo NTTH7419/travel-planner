@@ -1,6 +1,7 @@
-// Confirmation 2: the owner reviews the schedule and each member's spending,
-// may change times, remove stops or change items, and presses Save. Only
-// Save shares the plan; the backend validates whatever is sent, every time.
+// One schedule, made by the agent or by hand. Confirmation 2: the owner
+// reviews it and each member's spending, edits it and presses Save. Only Save
+// shares it; from then on any member may edit it here too. The backend
+// validates whatever is sent, every time.
 
 import { useState } from "react";
 import { Link, useNavigation, useSubmit } from "react-router";
@@ -12,36 +13,46 @@ import {
   submit,
   type Plan,
   type PlaceDetail,
+  type PlanEvent,
   type Proposal,
+  type Trip,
 } from "../api";
 import { DayConditions, type Forecast } from "../components/day-conditions";
 import { Problem } from "../components/problem";
+import { SaveConflict } from "../components/save-conflict";
+import { ScheduleEditor, type Menus } from "../components/schedule-editor";
 import { money } from "../format";
 import { memberNames } from "../members";
+import { editable, localOf, requestStops, type EditStop } from "../schedule";
 import type { Route } from "./+types/plan";
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   const plan = await load<Plan>(`/v2/plans/${params.planId}`);
-  const placeIds = [...new Set(plan.stops.map(({ placeId }) => placeId))];
   const forecast = forecastOf(plan);
-  const [nameOf, runId, details] = await Promise.all([
+  const [trip, nameOf, runId, menus] = await Promise.all([
+    load<Trip>(`/v1/trips/${plan.tripId}`),
     memberNames(plan.tripId),
     runIdOf(plan),
-    Promise.all(
-      placeIds.map((id) =>
-        load<PlaceDetail>(`/v1/places/${encodeURIComponent(id)}`),
-      ),
-    ),
+    menusOf(plan),
   ]);
-  const menus = Object.fromEntries(
-    details.map((place) => [place.id, place.menu]),
-  );
-  return { plan, nameOf, menus, forecast, runId };
+  return { plan, trip, nameOf, menus, forecast, runId };
 }
 
-// Only the plan's own days: the trip may have moved since.
+async function menusOf(plan: Plan): Promise<Menus> {
+  const placeIds = [...new Set(plan.stops.map(({ placeId }) => placeId))];
+  const details = await Promise.all(
+    placeIds.map((id) =>
+      load<PlaceDetail>(`/v1/places/${encodeURIComponent(id)}`),
+    ),
+  );
+  return Object.fromEntries(details.map((place) => [place.id, place.menu]));
+}
+
+// Only the plan's own days: the trip may have moved since. An empty plan has
+// none yet, so it shows the trip's.
 async function forecastOf(plan: Plan): Promise<Forecast | null> {
   const forecast = await loadForecast(plan.tripId);
+  if (plan.stops.length === 0) return forecast;
   const dates = new Set(
     plan.stops.map(({ startsAt }) => localOf(startsAt).slice(0, 10)),
   );
@@ -50,9 +61,15 @@ async function forecastOf(plan: Plan): Promise<Forecast | null> {
   return { days };
 }
 
-// The run behind the plan, for the link to its trace. Only the owner may open
-// the proposal that names it; anyone else sees no link.
-function runIdOf(plan: Plan): Promise<number | null> {
+// The run behind the plan, for the link to its trace: whoever sees the plan
+// may open it. Plans older than the events name it only to their owner.
+async function runIdOf(plan: Plan): Promise<number | null> {
+  if (plan.proposalId === null) return null;
+  const events = await api<{ items: PlanEvent[] }>(
+    `/v2/plans/${plan.id}/events`,
+  ).catch(() => ({ items: [] }));
+  const known = events.items.find(({ runId }) => runId !== null)?.runId;
+  if (known) return known;
   return api<Proposal>(`/v1/proposals/${plan.proposalId}`).then(
     ({ runId }) => runId,
     () => null,
@@ -61,6 +78,7 @@ function runIdOf(plan: Plan): Promise<number | null> {
 
 interface SaveRequest {
   key: string;
+  revision: number;
   stops: unknown[];
 }
 
@@ -68,139 +86,123 @@ export async function clientAction({
   request,
   params,
 }: Route.ClientActionArgs) {
-  const { key, stops } = (await request.json()) as SaveRequest;
-  return submit(() =>
+  const { key, revision, stops } = (await request.json()) as SaveRequest;
+  const url = `/v2/plans/${params.planId}`;
+  const result = await submit(() =>
     api<Plan>(
-      `/v2/plans/${params.planId}/save`,
+      `${url}/save`,
       "POST",
-      { stops },
-      {
-        "Idempotency-Key": key,
-      },
+      { revision, stops },
+      { "Idempotency-Key": key },
     ),
   );
-}
-
-// Times are shown and edited in Ho Chi Minh City time, sent in UTC.
-const OFFSET_MS = 7 * 60 * 60 * 1000;
-const localOf = (utc: string) =>
-  new Date(Date.parse(utc) + OFFSET_MS).toISOString();
-const utcOf = (date: string, time: string) =>
-  new Date(Date.parse(`${date}T${time}:00.000Z`) - OFFSET_MS).toISOString();
-
-// Types, not interfaces: useSubmit takes them as JSON values.
-type EditLine = {
-  itemId: string;
-  qty: number;
-  forUserIds: number[];
-};
-
-interface EditStop {
-  placeId: string;
-  date: string;
-  start: string;
-  end: string;
-  items: EditLine[];
-}
-
-function editable(plan: Plan): EditStop[] {
-  return plan.stops.map((stop) => {
-    const start = localOf(stop.startsAt);
-    const end = localOf(stop.endsAt);
-    return {
-      placeId: stop.placeId,
-      date: start.slice(0, 10),
-      start: start.slice(11, 16),
-      end:
-        end.slice(0, 10) === start.slice(0, 10) ? end.slice(11, 16) : "24:00",
-      items: stop.items.map(({ itemId, qty, forUserIds }) => ({
-        itemId,
-        qty,
-        forUserIds,
-      })),
-    };
-  });
-}
-
-function body(stops: EditStop[]) {
-  return stops.map((stop) => ({
-    placeId: stop.placeId,
-    startsAt: utcOf(stop.date, stop.start),
-    // 24:00 is the next midnight.
-    endsAt:
-      stop.end === "24:00"
-        ? new Date(
-            Date.parse(utcOf(stop.date, "00:00")) + 86_400_000,
-          ).toISOString()
-        : utcOf(stop.date, stop.end),
-    items: stop.items,
-  }));
+  if (result.ok || !result.problem.type?.endsWith("/revision-conflict")) {
+    return result;
+  }
+  const current = await load<Plan>(url);
+  return { ...result, conflict: { current, menus: await menusOf(current) } };
 }
 
 export default function PlanPage({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { nameOf, menus, forecast, runId } = loaderData;
-  const plan = actionData?.ok ? actionData.value : loaderData.plan;
-  const [stops, setStops] = useState(() => editable(loaderData.plan));
-  // One key per content: pressing Save twice replays the same request.
+  const { trip, nameOf, forecast, runId } = loaderData;
+  // The version being edited. It changes only on Save or when the user takes
+  // another version, never because the page loaded newer data by itself:
+  // that would hide a conflict.
+  const [plan, setPlan] = useState(loaderData.plan);
+  const [stops, setStops] = useState(() => editable(loaderData.plan.stops));
+  const [menus, setMenus] = useState(loaderData.menus);
+  const [conflict, setConflict] = useState<Plan>();
+  // One key per content: sending the same Save again replays it.
   const [key, setKey] = useState(() => crypto.randomUUID());
+  const [answered, setAnswered] = useState<typeof actionData>();
   const submitJson = useSubmit();
   const busy = useNavigation().state !== "idle";
+
   const placeName = (id: string) =>
     places.find((place) => place.id === id)?.name ?? id;
   const itemName = (placeId: string, itemId: string) =>
     menus[placeId]?.find((item) => item.itemId === itemId)?.name ?? itemId;
-
   const change = (next: EditStop[]) => {
     setStops(next);
     setKey(crypto.randomUUID());
   };
-  const changeStop = (index: number, patch: Partial<EditStop>) =>
-    change(
-      stops.map((stop, at) => (at === index ? { ...stop, ...patch } : stop)),
-    );
-  const changeLine = (index: number, line: number, patch: Partial<EditLine>) =>
-    changeStop(index, {
-      items: stops[index]!.items.map((entry, at) =>
-        at === line ? { ...entry, ...patch } : entry,
-      ),
-    });
+  const take = (version: Plan) => {
+    setPlan(version);
+    change(editable(version.stops));
+    setConflict(undefined);
+  };
 
-  const save = () =>
+  if (actionData !== answered) {
+    setAnswered(actionData);
+    if (actionData?.ok) {
+      take(actionData.value);
+    } else if (actionData && "conflict" in actionData) {
+      const { current, menus: theirs } = actionData.conflict;
+      setMenus((known) => ({ ...known, ...theirs }));
+      setConflict(current);
+    }
+  }
+
+  const send = (revision: number, withKey: string) =>
     submitJson(
-      { key, stops: body(stops) },
+      { key: withKey, revision, stops: requestStops(stops) },
       { method: "post", encType: "application/json" },
     );
+  const saveMine = (current: Plan) => {
+    const fresh = crypto.randomUUID();
+    setPlan(current);
+    setKey(fresh);
+    setConflict(undefined);
+    void send(current.revision, fresh);
+  };
+
+  const saved = plan.status === "saved";
+  const unchanged =
+    JSON.stringify(stops) === JSON.stringify(editable(plan.stops));
+  const audience = trip.groupId === null ? "you" : "the group";
 
   return (
     <>
       <h1>
-        {plan.status === "saved" ? "The group's plan" : "Review the schedule"}
+        {saved
+          ? trip.groupId === null
+            ? "Your plan"
+            : "The group's plan"
+          : plan.mode === "manual"
+            ? "Plan it yourself"
+            : "Review the schedule"}
       </h1>
-      {plan.status === "draft" ? (
+      {saved ? (
+        <p role="status">
+          Saved for {audience} (revision {plan.revision}
+          {plan.updatedBy !== null && `, by ${nameOf(plan.updatedBy)}`}).
+          {trip.groupId !== null && " Any member may edit it."}
+        </p>
+      ) : (
         <p>
           This is a private draft. The group sees nothing until you press Save,
           and Save checks the whole schedule again.
         </p>
-      ) : (
-        <p role="status">
-          Saved and shared with the group (revision {plan.revision}).
-        </p>
       )}
       {plan.warning && (
         <p className="warning" role="alert">
-          {plan.warning.detail} The plan is still a private draft until you
-          press Save.
+          {plan.warning.detail}{" "}
+          {!saved && "The plan is still a private draft until you press Save."}
         </p>
       )}
 
-      {runId !== null && (
-        <p className="subtitle">
-          <Link to={`/runs/${runId}/trace`}>Trace of run {runId}</Link>
-        </p>
-      )}
+      <p className="subtitle">
+        {runId !== null && (
+          <>
+            <Link to={`/runs/${runId}/trace`}>Trace of run {runId}</Link>
+            {" · "}
+          </>
+        )}
+        <Link to={`/plans/${plan.id}/events`}>Events of this plan</Link>
+      </p>
 
       <h2>Weather and holidays</h2>
       <DayConditions forecast={forecast} />
@@ -232,109 +234,72 @@ export default function PlanPage({
       </p>
 
       <h2>Schedule</h2>
-      <p className="subtitle">
-        The agent plans with the normal adult ticket. If everyone may use a
-        cheaper one, such as a student ticket, choose it in the stop&apos;s
-        list.
-      </p>
-      <ol className="stack">
-        {stops.map((stop, index) => (
-          <li key={`${stop.placeId}-${index}`}>
-            <h3>
-              <Link to={`/places/${stop.placeId}`}>
-                {placeName(stop.placeId)}
-              </Link>
-            </h3>
-            <div className="row">
-              <label>
-                {stop.date} from{" "}
-                <input
-                  type="time"
-                  value={stop.start}
-                  onChange={(event) =>
-                    changeStop(index, { start: event.target.value })
-                  }
-                />
-              </label>
-              <label>
-                to{" "}
-                <input
-                  type="time"
-                  value={stop.end === "24:00" ? "23:59" : stop.end}
-                  onChange={(event) =>
-                    changeStop(index, { end: event.target.value })
-                  }
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => change(stops.filter((_, at) => at !== index))}
-              >
-                Remove stop
-              </button>
-            </div>
-            <ul>
-              {stop.items.map((line, at) => (
-                <li key={at} className="row">
-                  <select
-                    value={line.itemId}
-                    onChange={(event) =>
-                      changeLine(index, at, { itemId: event.target.value })
-                    }
-                  >
-                    {(menus[stop.placeId] ?? []).map((item) => (
-                      <option key={item.itemId} value={item.itemId}>
-                        {item.name} ({money(item.priceVnd)})
-                      </option>
-                    ))}
-                    {!menus[stop.placeId]?.some(
-                      (item) => item.itemId === line.itemId,
-                    ) && (
-                      <option value={line.itemId}>
-                        {itemName(stop.placeId, line.itemId)}
-                      </option>
-                    )}
-                  </select>
-                  <label>
-                    ×{" "}
-                    <input
-                      type="number"
-                      min={1}
-                      value={line.qty}
-                      onChange={(event) =>
-                        changeLine(index, at, {
-                          qty: Number(event.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                  <span>
-                    each, for {line.forUserIds.map(nameOf).join(", ")}
-                  </span>
-                </li>
-              ))}
-            </ul>
+      <ul>
+        {trip.days.map((day) => (
+          <li key={day.date}>
+            {day.date}: {day.startTime} to {day.endTime}, from{" "}
+            {placeName(day.startPlaceId)}
           </li>
         ))}
-      </ol>
-
-      <Problem
-        problem={actionData?.ok === false ? actionData.problem : undefined}
+      </ul>
+      {plan.mode === "agent" && (
+        <p className="subtitle">
+          The agent plans with the normal adult ticket. If everyone may use a
+          cheaper one, such as a student ticket, choose it in the stop&apos;s
+          list.
+        </p>
+      )}
+      <ScheduleEditor
+        stops={stops}
+        onChange={change}
+        menus={menus}
+        onMenu={(placeId, menu) =>
+          setMenus((known) => ({ ...known, [placeId]: menu }))
+        }
+        days={trip.days}
+        userIds={plan.memberCosts.map(({ userId }) => userId)}
+        nameOf={nameOf}
+        placeName={placeName}
       />
-      <div className="row">
-        <button
-          type="button"
-          className="primary"
-          disabled={busy}
-          onClick={save}
-        >
-          {busy
-            ? "Checking…"
-            : plan.status === "saved"
-              ? "Save changes"
-              : "Save and share"}
-        </button>
-      </div>
+
+      {conflict ? (
+        <SaveConflict
+          current={conflict}
+          mine={stops}
+          nameOf={nameOf}
+          placeName={placeName}
+          itemName={itemName}
+          busy={busy}
+          onTakeTheirs={() => take(conflict)}
+          onSaveMine={() => saveMine(conflict)}
+        />
+      ) : (
+        <>
+          <Problem
+            problem={
+              actionData?.ok === false && !("conflict" in actionData)
+                ? actionData.problem
+                : undefined
+            }
+          />
+          <div className="row">
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || (saved && unchanged)}
+              onClick={() => void send(plan.revision, key)}
+            >
+              {busy
+                ? "Checking…"
+                : !saved
+                  ? "Save and share"
+                  : unchanged
+                    ? "Saved"
+                    : "Save changes"}
+            </button>
+          </div>
+        </>
+      )}
     </>
   );
 }

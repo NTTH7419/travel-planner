@@ -64,6 +64,7 @@ export interface Listed<T> {
 }
 
 export interface FormProblem {
+  type?: string; // the problem type, when the server sent one
   message: string;
   fields: { pointer: string; detail: string }[];
 }
@@ -102,11 +103,13 @@ export async function api<T>(
   }
   if (response.status === 204) return undefined as T;
   const answer = (await response.json().catch(() => ({}))) as {
+    type?: string;
     detail?: string;
     errors?: FormProblem["fields"];
   };
   if (response.ok) return answer as T;
   throw new ApiProblem(response.status, {
+    type: answer.type,
     message: answer.detail ?? "The server did not answer as expected.",
     fields: answer.errors ?? [],
   });
@@ -261,12 +264,26 @@ export interface Plan {
   id: number;
   tripId: number;
   ownerId: number;
-  proposalId: number;
+  mode: "agent" | "manual";
+  proposalId: number | null;
   status: "draft" | "saved";
   revision: number;
   savedAt: string | null;
+  updatedBy: number | null;
   stops: PlanStop[];
   memberCosts: { userId: number; costVnd: number }[];
   totalVnd: number;
   warning: Warning | null;
+}
+
+// From docs/contract/schedules.md.
+
+export interface PlanEvent {
+  at: string;
+  level: "info" | "warn";
+  service: string;
+  type: string;
+  runId: number | null;
+  planId: number | null;
+  payload: Record<string, unknown>;
 }
