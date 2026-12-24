@@ -13,5 +13,6 @@ export const profileRoutes: FastifyPluginAsync<ProfileControllerDeps> = async (
   const profile = new ProfileController(deps);
 
   app.get("/me", profile.get);
+  app.get("/me/role", profile.role);
   app.patch("/me", profile.update);
 };

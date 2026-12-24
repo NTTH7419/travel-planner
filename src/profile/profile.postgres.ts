@@ -1,10 +1,20 @@
 import type { SignedInUsers } from "../auth/supabase.js";
 import type { Database, SqlSession } from "../database/database.js";
-import type { Profile, ProfileChange } from "./profile.model.js";
+import type { AccountRole, Profile, ProfileChange } from "./profile.model.js";
 import type { ProfileStore } from "./profile.store.js";
 
 export class PostgresProfileStore implements ProfileStore, SignedInUsers {
   constructor(private readonly db: Database) {}
+
+  roleOf(userId: number): Promise<AccountRole> {
+    return this.db.use(async (db) => {
+      const { rows } = await db.query<{ role: AccountRole }>(
+        "SELECT role FROM travel_planner.account_roles WHERE user_id = $1",
+        [userId],
+      );
+      return rows[0]?.role ?? "member";
+    });
+  }
 
   idOf(subject: string): Promise<number> {
     return this.db.use(async (db) => {

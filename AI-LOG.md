@@ -461,6 +461,18 @@
 - **The assistant got wrong:** its post-mortem said that requests d01 to d05 had plans in the second red run. The run's own artifact shows d04 had none. The same artifacts show 102 of 127 model calls refused with `429`, which until then was only inferred.
 - **Verification:** 24 eval requests with 20 random choices of places each, offline and scored with `eval.mjs`: 480 of 480 plans before and after, no violation, 6.39 stops a plan before and 6.46 after, and no stop below the adult ticket in 3,099. `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test` (858 tests) and the web build passed.
 
+## 2026-12-24 — PA#5 B1 account roles
+
+- **Tool:** Codex.
+- **Asked for:** implement B1 on its own branch, run the four project checks and open one PR.
+- **Kept:** the proposed branch name `pa5/b1-account-roles`.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation:** the separate role resource preserves the PA#3 profile response. PostgreSQL gives the API login read access to assignments. The marking-account handoff describes the two operator-provisioned roles.
+- **Verification:** all eight role contract cases failed before the endpoint existed. Lint, formatting and type checks passed locally. The Windows full test run reported failures in the existing POSIX path assertion and paced-model timing assertion, including their untracked PA4 copies. Production provisioning requires the Supabase operator.
+- **Review:** the first implementation also extended the fixed PA#2 Save v1 token set. The two new contract regression cases caught it. Separate fixture token maps restore the PA#2 contract while retaining the PA#5 accounts in the product API. PR #36's original Ubuntu CI passed all checks, including Eval.
+- **Deployment preparation:** the Windows checkout converted migrations 001–004 from LF to CRLF, and the user reported a checksum mismatch on 001. Restored the exact Git blob bytes locally and extended the LF attributes to all migrations. Applied migration contents and database history have not been edited.
+
 ## 2026-12-24 — PA#5 Schedules: manual mode, editing together and plan events (A1, A2, part of A4)
 
 - **Tool:** Claude Code (Claude Opus 5.6).

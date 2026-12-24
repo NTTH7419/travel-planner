@@ -4,8 +4,12 @@ import { api, load, submit, type Profile } from "../api";
 import { Problem } from "../components/problem";
 import type { Route } from "./+types/profile";
 
-export function clientLoader() {
-  return load<Profile>("/v1/me");
+export async function clientLoader() {
+  const [profile, account] = await Promise.all([
+    load<Profile>("/v1/me"),
+    load<{ role: "member" | "business" | "admin" }>("/v1/me/role"),
+  ]);
+  return { ...profile, role: account.role };
 }
 
 export async function clientAction({ request }: Route.ClientActionArgs) {
@@ -31,6 +35,7 @@ export default function ProfilePage({
   return (
     <>
       <h1>Your profile</h1>
+      <p>Account role: {loaderData.role}</p>
       <Form method="post" className="stack">
         <label>
           Name shown to your groups
