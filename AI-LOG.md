@@ -554,7 +554,7 @@
 
 - **Tool:** Claude Code (Claude Opus 5.6).
 - **Asked for:** part A4 of Role A in the PA#5 task split: the ten requests, a script that works out the times from the plan events, and `docs/manual-vs-agent.md`.
-- **Kept:** the user accepted the request list and had the assistant create its trips on the deployment. The runs themselves were made by two members of the team.
+- **Kept:** the user accepted the request list and had the assistant create its trips on the deployment. The runs themselves were made by the three members of the team.
 - **Changed:** the user threw out the first manual run of r03 and did it again.
 - **Rejected:** None.
 - **The assistant got wrong:** its first minimum of three stops did not fit r01, where a third stop at the default times ends after the request does; the `save-refused` events showed it, and the minimum was lowered. Its script for the trips did not recognise the ones it had made and created three twice. It also said that suggesting places to the user could only make the manual run faster; the event times showed minutes spent waiting for the answer, so that run was left out.

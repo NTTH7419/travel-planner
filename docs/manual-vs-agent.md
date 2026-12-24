@@ -80,10 +80,14 @@ the dev set.
 
 ## Who ran them
 
-- **r01 to r05 and r07:** Yan, a member of the team. Yan had seen the list of
-  requests before the runs.
-- **r06, r08, r09 and r10:** a second member of the team, sent the list shortly
-  before running it.
+- **r01 to r05 and r07:** Lê Huy Toàn, who had seen the list of requests before
+  the runs.
+- **r06:** Phùng Ngọc Tuấn.
+- **r08, r09 and r10:** Hồ Tấn Quốc.
+
+All three are members of the team. Each request was run in both modes by the
+same person. Tuấn and Quốc were given their requests, with a short guide to both
+modes, during the evening, before running them.
 
 They used our marking accounts Member 3 and Member 4, and Member 1 for the
 manual run of r06. An AI assistant wrote the request list, created the trips and
@@ -95,14 +99,14 @@ Every start in the evening is in the raw events or listed here.
 
 | Request | What                  | Time      | Why it is not in the table                                                                     |
 | ------- | --------------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| r01     | manual, plan 7        | not saved | Left empty after a few minutes; started again as plan 9                                         |
+| r01     | manual, plan 7        | not saved | Left empty after a few minutes; started again as plan 9                                        |
 | r02     | agent, plan 10        | not saved | Started twice by mistake                                                                       |
 | r02     | manual, plan 11       | 29.9 s    | One stop for a ten-hour day, below the minimum; done again                                     |
 | r03     | manual, plan 12       | 552.7 s   | The person stopped for minutes to ask the AI assistant, which suggested two places; done again |
 | r06     | manual, plan 13       | not saved | Left empty; started again as plan 15                                                           |
 | r06     | manual, plan 21       | 77.7 s    | An unneeded repeat; plan 15 had been chosen before its time was known                          |
 | r06     | agent, runs 26 and 27 | no plan   | 26 was left at the proposal; 27 was interrupted while building                                 |
-| r07     | agent, plan 28        | 199.9 s   | Open while its person worked on r10. Plan 30 is by the person who did the manual run           |
+| r07     | agent, plan 28        | 199.9 s   | Overlaps with r10 on the same account. Toàn, who ran r07, made plans 30 and 31                 |
 | r08     | agent, run 23         | no plan   | Left at the proposal; started again as run 24                                                  |
 
 These choices do not decide the verdict. With plan 28 for r07, the median is
@@ -110,11 +114,12 @@ These choices do not decide the verdict. With plan 28 for r07, the median is
 
 Some runs in the table were not clean either:
 
-- **Two plans open at once.** The manual runs of r06 and r08 overlap by 74
-  seconds, which makes both look slower and favours the agent. The agent run of
-  r09 overlaps with plan 21, which works against the agent. The manual run of
-  r10 overlaps with plan 28 and favours the agent. The other six requests, r01
-  to r05 and r07, have no overlap; their median is also 0.60.
+- **Two plans open at once.** Tuấn and Quốc shared the account Member 4, and its
+  events overlap: r09's agent run with plan 21, and r10's manual run with plan
+  28 and run 27. The events name no person, so they cannot show whether one
+  person was doing both. If so, r09 leans against the agent and r10 in its
+  favour. The six requests Toàn ran, r01 to r05 and r07, do not overlap; their
+  median is also 0.60.
 - **First Save before the schedule was full.** Three manual runs saved early and
   then added stops: r02 had 2 of 3 stops, r05 had 1 of 3 and r06 had 1 of 2.
   The table keeps the first Save, as defined above, which works against the
@@ -131,8 +136,8 @@ request, as the [trace](contract/observability.md) of each run shows. The rest i
 the person choosing places and reading the schedule.
 
 - **r09, 126.0 s against 52.6 s.** The agent worked 11.5 seconds. The proposal of
-  10 places then waited 107 seconds for the person to confirm it, and for 78 of
-  those the same account was working on another plan. Manual mode has no such
+  10 places then waited 107 seconds to be confirmed, and for 78 of those another
+  plan was open on the same account. Manual mode has no such
   confirmation, so it cannot wait there.
 - **r03, 37.5 s against 28.6 s.** The agent worked 5.2 seconds; choosing took 9.8
   and reading the schedule 21.5. The manual run was the person's second attempt
@@ -146,7 +151,7 @@ times, and the agent's was accepted at once.
 
 ## Limits
 
-- One person per request, and that person knew the product.
+- One person per request, and all three know the product.
 - The second mode of a request benefits from the first. Alternating spreads
   that over both modes; it does not remove it.
 - Manual time includes learning the rules by being refused. Someone who plans
