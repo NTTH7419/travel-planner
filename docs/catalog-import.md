@@ -67,6 +67,29 @@ The command does not silently trust fresh hashes of arbitrary input. Changed
 source bytes require an explicit trusted manifest and create a separate
 release. Existing releases, IDs and future pinned trips remain intact.
 
+## PA5 place photos
+
+The PO repository documents `data/images/` but publishes the photo metadata
+in `places.json` without the image files. For a ready release using the
+pinned places file, use the catalog operator's database connection:
+
+```sh
+npm run catalog:photos -- --id <dataset-version-id>
+```
+
+Check the active release ID in `GET /v1/places/filters` using a marking
+account. The command imports credited Wikimedia Commons images in publisher
+order, relying on the open-license metadata from the pinned dataset. It
+skips other providers, unclear licenses and places with an existing gallery.
+It can be run again to fill empty galleries. It prints the number of photos
+and places added without activating a release or writing any source file.
+
+Run the command before deploying a fresh API instance because catalog
+responses are cached for the life of each API process. After deployment
+open `p001` to check its photos and credits, then `p006` for the placeholder.
+Use two marking accounts to verify invite links, the shared total and the
+individual cap on each account. Verify profile interests survive a reload.
+
 ## Database safety
 
 - Ordered migrations live in `migrations/`. The runner stores their SHA-256

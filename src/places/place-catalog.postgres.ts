@@ -1,5 +1,5 @@
-// Ready catalog releases from PostgreSQL. A ready release never changes
-// (migration 001 guards it), so each one is read once and kept per process.
+// Cache ready catalog releases per process. Photo imports are separate from
+// the immutable catalog and run before deploying a fresh API instance.
 
 import type { Database, SqlSession } from "../database/database.js";
 import type {

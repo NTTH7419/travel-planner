@@ -472,3 +472,14 @@
 - **Verification:** all eight role contract cases failed before the endpoint existed. Lint, formatting and type checks passed locally. The Windows full test run reported failures in the existing POSIX path assertion and paced-model timing assertion, including their untracked PA4 copies. Production provisioning requires the Supabase operator.
 - **Review:** the first implementation also extended the fixed PA#2 Save v1 token set. The two new contract regression cases caught it. Separate fixture token maps restore the PA#2 contract while retaining the PA#5 accounts in the product API. PR #36's original Ubuntu CI passed all checks, including Eval.
 - **Deployment preparation:** the Windows checkout converted migrations 001–004 from LF to CRLF, and the user reported a checksum mismatch on 001. Restored the exact Git blob bytes locally and extended the LF attributes to all migrations. Applied migration contents and database history have not been edited.
+
+## 2026-12-24 — PA#5 B2 place photos and deployment checks
+
+- **Tool:** Codex.
+- **Asked for:** continue with B2 after B1 merged and check whether the product owners published the image files.
+- **Kept:** None.
+- **Changed:** None.
+- **Rejected:** None.
+- **Evidence:** on production revision `67d8ea8`, a PA#3 marking sign-in read the profile and group 2. Place `p001` returned coordinates, three menu items and no photos. Neither the PO's pinned commit `08efff7` nor its current `main` contains image files under `data/`; the pinned JSON supplies their attribution metadata.
+- **Implementation:** the separate photo import uses the verified catalog bytes and the existing versioned photo table. The published metadata yields 195 distinct Commons photos across 84 places before accounting for existing galleries. The source and license links are included with the credit. An unavailable image displays the category illustration.
+- **Verification:** the Commons file page and image response for the first `p001` photo were checked. Lint, format, types, build, catalog checks and 191 targeted tests passed locally. The full Windows suite still reports existing PA4 path and timing failures. Production photo import and the live two-account write and reload checks are pending.

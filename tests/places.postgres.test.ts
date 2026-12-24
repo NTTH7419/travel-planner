@@ -27,6 +27,7 @@ import {
   activateCatalog,
   importCatalog,
 } from "../src/places/catalog.importer.js";
+import { importCatalogPhotos } from "../src/places/catalog.photos.js";
 import { catalogManifest } from "../src/places/catalog.release.js";
 import { PROBLEM_TYPE_BASE } from "./helpers.js";
 
@@ -230,6 +231,69 @@ describe("Places API on PostgreSQL", () => {
       await session.execute("RESET ROLE");
       await activateCatalog(session, first);
       await session.execute(`SET ROLE ${API_ROLE}`);
+    }
+  });
+
+  it("publishes credited Commons photos in order for one ready release", async () => {
+    await session.execute("RESET ROLE");
+    try {
+      await expect(
+        importCatalogPhotos(session, dataDir, importing),
+      ).rejects.toThrow("Select a ready dataset version");
+      await session.query(
+        `INSERT INTO travel_planner.place_photos
+           (dataset_version_id, place_id, url, attribution, license, sort_order)
+         VALUES ($1, 'p002', 'https://example.test/existing.jpg', 'Existing photographer', 'CC BY 4.0', 0)`,
+        [first],
+      );
+      const result = await importCatalogPhotos(session, dataDir, first);
+      expect(result.imported).toBeGreaterThan(0);
+      expect(await importCatalogPhotos(session, dataDir, first)).toEqual({
+        datasetVersionId: first,
+        imported: 0,
+        places: 0,
+      });
+    } finally {
+      await session.execute(`SET ROLE ${API_ROLE}`);
+    }
+    const restarted = createDeployedApp({
+      database,
+      verifyToken: () =>
+        Promise.resolve("00000000-0000-4000-8000-000000000001"),
+    });
+    const getPlace = async (path: string) => {
+      const response = await restarted.inject({
+        url: `/v1/places/${path}`,
+        headers: { authorization: "Bearer user-1" },
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json<Record<string, unknown>>();
+    };
+    try {
+      const museum = await getPlace("p001");
+      expect(museum.photos).toMatchObject([
+        { attribution: "Prenn", license: "CC BY-SA 3.0" },
+        { attribution: "Christophe95", license: "CC BY-SA 4.0" },
+        { attribution: "Rudolph.A.Furtado", license: "CC0" },
+      ]);
+      expect(museum.thumbnail).toEqual({
+        url: "https://commons.wikimedia.org/wiki/Special:FilePath/War_Remnants_Museum,_HCMC,_front.JPG?width=960",
+        attribution: "Prenn",
+        license: "CC BY-SA 3.0",
+      });
+      expect((await getPlace("p006")).photos).toEqual([]);
+      expect((await getPlace("p002")).photos).toEqual([
+        {
+          url: "https://example.test/existing.jpg",
+          attribution: "Existing photographer",
+          license: "CC BY 4.0",
+        },
+      ]);
+      expect(
+        (await getPlace(`p001?datasetVersionId=${second}`)).photos,
+      ).toEqual([]);
+    } finally {
+      await restarted.close();
     }
   });
 });
