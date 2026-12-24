@@ -13,6 +13,7 @@ import type {
 import {
   RUN_LEASE_MS,
   type PlanningStore,
+  type SaveCommit,
   type RunLease,
 } from "../src/plans/planning.store.js";
 import type { RunIdentity, TripContext } from "../src/trips/trip.context.js";
@@ -114,6 +115,22 @@ const TIME_LIMIT: PlanWarning = {
 };
 const EVENT = { type: "tool-call", activeMs: 100, payload: { tool: "x" } };
 
+const SNAPSHOT = {
+  asOf: "2026-12-14",
+  tripRevision: 2,
+  datasetVersionId: 1,
+  days: CONTEXT.days,
+  budget: {
+    mode: "group" as const,
+    totalBudgetVnd: 2_000_000,
+    members: [
+      { userId: 1, capVnd: 400_000 },
+      { userId: 2, capVnd: 600_000 },
+    ],
+  },
+};
+const ONE_PAGE = { page: 1, pageSize: 20 };
+
 const CHOICES: ReadonlyMap<string, Selection> = new Map(
   PLACE_IDS.map((placeId): [string, Selection] => [
     placeId,
@@ -155,6 +172,26 @@ export function planningStoreSuite(
       if (!lease) throw new Error("The build did not start");
       return { lease, proposal };
     }
+
+    async function draftOf(ownerId: number, tripId: number) {
+      const identity = { ...IDENTITY, ownerId, tripId };
+      const lease = await started(identity);
+      const proposal = await store.completeProposal(lease, PROPOSED, PROPOSAL);
+      await store.confirmProposal(proposal!.id, CHOICES);
+      const build = await store.startBuild(lease.run.id);
+      return store.completeBuild(build!, BUILT, DRAFT);
+    }
+
+    const commit = (planId: number, change: Partial<SaveCommit>) => ({
+      planId,
+      userId: 1,
+      expectedRevision: 0,
+      key: "key",
+      fingerprint: "print",
+      content: DRAFT,
+      snapshot: SNAPSHOT,
+      ...change,
+    });
 
     describe("starting a run", () => {
       it("stores a proposing run with no counters and a lease", async () => {
@@ -442,11 +479,13 @@ export function planningStoreSuite(
           tripId: 100,
           ownerId: 1,
           datasetVersionId: 1,
+          mode: "agent",
           proposalId: proposal.id,
           tripRevision: 2,
           status: "draft",
           revision: 0,
           savedAt: null,
+          updatedBy: null,
           requestSnapshot: null,
           ...DRAFT,
         });
@@ -487,19 +526,6 @@ export function planningStoreSuite(
     });
 
     describe("listing plans", () => {
-      async function draftOf(ownerId: number, tripId: number) {
-        const identity = { ...IDENTITY, ownerId, tripId };
-        const lease = await started(identity);
-        const proposal = await store.completeProposal(
-          lease,
-          PROPOSED,
-          PROPOSAL,
-        );
-        await store.confirmProposal(proposal!.id, CHOICES);
-        const build = await store.startBuild(lease.run.id);
-        return store.completeBuild(build!, BUILT, DRAFT);
-      }
-
       it("lists an owner's plans by ascending id, a page at a time", async () => {
         const first = await draftOf(1, 100);
         await draftOf(2, 100);
@@ -516,36 +542,35 @@ export function planningStoreSuite(
 
       it("saves a plan, raising its revision, and lists it for the group", async () => {
         const draft = await draftOf(1, 100);
-        const snapshot = {
-          asOf: "2026-12-14",
-          tripRevision: 2,
-          datasetVersionId: 1,
-          days: CONTEXT.days,
-          budget: {
-            mode: "group" as const,
-            totalBudgetVnd: 2_000_000,
-            members: [
-              { userId: 1, capVnd: 400_000 },
-              { userId: 2, capVnd: 600_000 },
-            ],
-          },
-        };
-
-        const saved = await store.savePlan(draft!.id, DRAFT, snapshot);
-        const again = await store.savePlan(draft!.id, DRAFT, snapshot);
+        const saved = await store.savePlan(commit(draft!.id, { key: "one" }));
+        const again = await store.savePlan(
+          commit(draft!.id, { key: "two", expectedRevision: 1, userId: 2 }),
+        );
 
         expect(saved).toMatchObject({
-          id: draft!.id,
-          status: "saved",
-          revision: 1,
-          savedAt: NOW,
-          requestSnapshot: snapshot,
+          kind: "saved",
+          plan: {
+            id: draft!.id,
+            status: "saved",
+            revision: 1,
+            savedAt: NOW,
+            updatedBy: 1,
+            requestSnapshot: SNAPSHOT,
+          },
         });
-        expect(again?.revision).toBe(2);
+        const latest = await store.getPlan(draft!.id);
+        expect(again).toEqual({ kind: "saved", plan: latest });
+        expect(latest).toMatchObject({
+          revision: 2,
+          ownerId: 1,
+          updatedBy: 2,
+        });
         expect(
           await store.listSavedGroupPlans(1, { page: 1, pageSize: 20 }),
-        ).toEqual({ items: [again], total: 1 });
-        expect(await store.savePlan(999, DRAFT, snapshot)).toBeUndefined();
+        ).toEqual({ items: [latest], total: 1 });
+        expect(await store.savePlan(commit(999, {}))).toEqual({
+          kind: "missing",
+        });
       });
 
       it("never lists a draft for the group, nor counts it", async () => {
@@ -555,6 +580,143 @@ export function planningStoreSuite(
         expect(
           await store.listSavedGroupPlans(1, { page: 1, pageSize: 20 }),
         ).toEqual({ items: [], total: 0 });
+      });
+    });
+
+    describe("saving at the same time", () => {
+      it("lets one of two saves from the same revision win", async () => {
+        const draft = await draftOf(1, 100);
+
+        const outcomes = await Promise.all([
+          store.savePlan(commit(draft!.id, { key: "a" })),
+          store.savePlan(commit(draft!.id, { key: "b", userId: 2 })),
+        ]);
+
+        expect(outcomes.map(({ kind }) => kind).sort()).toEqual([
+          "conflict",
+          "saved",
+        ]);
+        expect((await store.getPlan(draft!.id))?.revision).toBe(1);
+        // The refused save did not use up its key.
+        const loser = outcomes[0]!.kind === "conflict" ? 0 : 1;
+        expect(
+          await store.findSave(loser + 1, loser === 0 ? "a" : "b", "print"),
+        ).toEqual({ kind: "new" });
+      });
+
+      it("shares one schedule when Save is pressed twice at once", async () => {
+        const draft = await draftOf(1, 100);
+        const same = commit(draft!.id, {});
+
+        const outcomes = await Promise.all([
+          store.savePlan(same),
+          store.savePlan(same),
+        ]);
+
+        expect(outcomes.map(({ kind }) => kind).sort()).toEqual([
+          "replayed",
+          "saved",
+        ]);
+        const plan = await store.getPlan(draft!.id);
+        expect(plan?.revision).toBe(1);
+        expect(await store.findSave(1, "key", "print")).toEqual({
+          kind: "replay",
+          response: plan,
+        });
+      });
+
+      it("keeps a key for one request of one user", async () => {
+        const draft = await draftOf(1, 100);
+        const other = await draftOf(1, 101);
+        await store.savePlan(commit(draft!.id, {}));
+
+        expect(await store.findSave(1, "key", "other")).toEqual({
+          kind: "reused",
+        });
+        expect(await store.findSave(2, "key", "print")).toEqual({
+          kind: "new",
+        });
+        expect(
+          await store.savePlan(commit(other!.id, { fingerprint: "other" })),
+        ).toEqual({ kind: "key-reused" });
+        expect((await store.getPlan(other!.id))?.status).toBe("draft");
+      });
+    });
+
+    describe("plans made by hand", () => {
+      it("are private drafts that keep their own participants", async () => {
+        const plan = await store.createManualPlan(IDENTITY);
+
+        expect(plan).toEqual({
+          id: plan.id,
+          tripId: 100,
+          ownerId: 1,
+          datasetVersionId: 1,
+          mode: "manual",
+          proposalId: null,
+          tripRevision: 2,
+          status: "draft",
+          revision: 0,
+          savedAt: null,
+          updatedBy: null,
+          requestSnapshot: null,
+          stops: [],
+          memberCosts: [
+            { userId: 1, costVnd: 0 },
+            { userId: 2, costVnd: 0 },
+          ],
+          totalVnd: 0,
+          warning: null,
+        });
+        expect(await store.getPlan(plan.id)).toEqual(plan);
+        expect(await store.manualIdentityOf(plan.id)).toEqual(IDENTITY);
+        expect((await store.listSavedGroupPlans(1, ONE_PAGE)).total).toBe(0);
+        expect((await store.listOwnPlans(1, ONE_PAGE)).items).toEqual([plan]);
+      });
+
+      it("stay manual once saved, and are then the group's", async () => {
+        const plan = await store.createManualPlan(IDENTITY);
+
+        await store.savePlan(commit(plan.id, {}));
+
+        const { items } = await store.listSavedGroupPlans(1, ONE_PAGE);
+        expect(items).toMatchObject([{ id: plan.id, mode: "manual" }]);
+        expect(await store.manualIdentityOf(plan.id)).toEqual(IDENTITY);
+      });
+
+      it("have no identity to give for an agent's plan", async () => {
+        const draft = await draftOf(1, 100);
+
+        expect(await store.manualIdentityOf(draft!.id)).toBeUndefined();
+      });
+    });
+
+    describe("plan events", () => {
+      it("are found by the plan or by its run, in order", async () => {
+        const draft = await draftOf(1, 100);
+        const { runId } = (await store.getProposal(draft!.proposalId!))!;
+        const other = await store.createManualPlan(IDENTITY);
+        const opened = {
+          type: "request-opened",
+          runId,
+          planId: null,
+          payload: { mode: "agent" },
+        } as const;
+        const refused = {
+          type: "save-refused",
+          runId,
+          planId: draft!.id,
+          payload: { codes: ["closed"] },
+        } as const;
+        await store.notePlan(opened);
+        await store.notePlan({ ...opened, runId: null, planId: other.id });
+        await store.notePlan(refused);
+
+        expect(await store.planEventsOf(draft!.id, runId)).toEqual([
+          { at: NOW, level: "info", service: "api", ...opened },
+          { at: NOW, level: "warn", service: "api", ...refused },
+        ]);
+        expect(await store.planEventsOf(other.id, null)).toHaveLength(1);
       });
     });
 

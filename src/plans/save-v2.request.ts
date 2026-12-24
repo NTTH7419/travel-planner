@@ -9,7 +9,7 @@ import type { PlanStop } from "../planning/plan.schema.js";
 import { invalid } from "../shared/problem-error.js";
 import type { FieldError } from "../shared/problems.js";
 import { aliasOf, type ParticipantBinding } from "../trips/trip.context.js";
-import type { PlanV2Stop } from "./planning.model.js";
+import type { PlanV2, PlanV2Stop } from "./planning.model.js";
 
 // A stop as Save keeps it, before prices are attached.
 export type SaveStop = Omit<PlanV2Stop, "items"> & {
@@ -45,6 +45,22 @@ export function readSaveRequest(
     stops: saved,
     planStops: saved.map((stop) => planStop(stop, participants)),
   };
+}
+
+// The revision the edit started from. A draft has one author, so it may be
+// left out there; on a saved plan the server could not tell whose work the
+// Save would replace.
+export function readRevision(
+  body: unknown,
+  plan: Pick<PlanV2, "status" | "revision">,
+): number {
+  const revision = isRecord(body) ? body.revision : undefined;
+  if (revision === undefined && plan.status === "draft") return plan.revision;
+  if (Number.isSafeInteger(revision) && (revision as number) >= 0) {
+    return revision as number;
+  }
+  const detail = "must be the revision this edit started from";
+  throw invalid([{ pointer: "/revision", detail }]);
 }
 
 function readStop(

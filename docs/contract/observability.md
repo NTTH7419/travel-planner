@@ -29,6 +29,10 @@ requests. The id is the run's id.
 | `run-interrupted`    | `api`       | the run ended with nothing to review                 |
 | `save-validated`     | `validator` | Save ran the validator in the backend, passed or not |
 | `plan-saved`         | `api`       | the plan was saved                                   |
+| `problem-reported`   | `api`       | a member reported a stop of the plan                 |
+
+`problem-reported` was added on 24 December 2026 with
+[schedules](schedules.md#4-reports).
 
 Runs from before this contract lack some of these events and durations; a
 missing duration is `null`, never 0.

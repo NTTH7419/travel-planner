@@ -5,6 +5,7 @@ import {
   submit,
   type Group,
   type Listed,
+  type Plan,
   type Profile,
   type TripSummary,
 } from "../api";
@@ -14,12 +15,13 @@ import type { Route } from "./+types/group";
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   const path = `/v1/groups/${params.groupId}`;
-  const [me, group, trips] = await Promise.all([
+  const [me, group, trips, plans] = await Promise.all([
     load<Profile>("/v1/me"),
     load<Group>(path),
     load<Listed<TripSummary>>(`${path}/trips?pageSize=50`),
+    load<Listed<Plan>>(`/v2/groups/${params.groupId}/plans?pageSize=50`),
   ]);
-  return { me, group, trips };
+  return { me, group, trips, plans };
 }
 
 export async function clientAction({
@@ -62,7 +64,10 @@ export default function GroupPage({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { me, group, trips } = loaderData;
+  const { me, group, trips, plans } = loaderData;
+  const nameOf = (userId: number | null) =>
+    group.members.find((member) => member.userId === userId)?.displayName ??
+    "a former member";
   const isOwner = group.ownerId === me.id;
   const problemOf = (intent: string) =>
     actionData?.intent === intent ? actionData.problem : undefined;
@@ -134,6 +139,20 @@ export default function GroupPage({
         {isOwner && (
           <Link to={`/trips/new?group=${group.id}`}>Plan a group trip</Link>
         )}
+      </section>
+
+      <section>
+        <h2>Shared schedules</h2>
+        {plans.items.length === 0 && <p>No schedule is shared yet.</p>}
+        <ul>
+          {plans.items.map((plan) => (
+            <li key={plan.id}>
+              <Link to={`/plans/${plan.id}`}>Schedule {plan.id}</Link>:{" "}
+              {plan.stops.length} stops, {money(plan.totalVnd)}, revision{" "}
+              {plan.revision}, last saved by {nameOf(plan.updatedBy)}
+            </li>
+          ))}
+        </ul>
       </section>
 
       {isOwner && (

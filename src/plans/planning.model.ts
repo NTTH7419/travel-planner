@@ -128,10 +128,68 @@ export interface PlanV2 extends PlanV2Content {
   readonly tripId: number;
   readonly ownerId: number;
   readonly datasetVersionId: number;
-  readonly proposalId: number;
+  readonly mode: "agent" | "manual";
+  readonly proposalId: number | null; // null exactly on a manual plan
   readonly tripRevision: number;
   readonly status: "draft" | "saved";
   readonly revision: number;
   readonly savedAt: string | null; // null on a draft
+  readonly updatedBy: number | null; // who saved last; null on a draft
   readonly requestSnapshot: RequestSnapshot | null; // null on a draft
+}
+
+// A new plan as a private draft, whichever mode made it.
+export function draftPlan(
+  id: number,
+  identity: RunIdentity,
+  proposalId: number | null,
+  content: PlanV2Content,
+): PlanV2 {
+  return {
+    ...content,
+    id,
+    tripId: identity.tripId,
+    ownerId: identity.ownerId,
+    datasetVersionId: identity.datasetVersionId,
+    mode: proposalId === null ? "manual" : "agent",
+    proposalId,
+    tripRevision: identity.tripRevision,
+    status: "draft",
+    revision: 0,
+    savedAt: null,
+    updatedBy: null,
+    requestSnapshot: null,
+  };
+}
+
+// What a manual plan starts with: nothing to visit and nothing to pay.
+export function emptyContent({ participants }: RunIdentity): PlanV2Content {
+  const userIds = participants.map(({ userId }) => userId);
+  return {
+    stops: [],
+    memberCosts: userIds
+      .sort((left, right) => left - right)
+      .map((userId) => ({ userId, costVnd: 0 })),
+    totalVnd: 0,
+    warning: null,
+  };
+}
+
+export function savedPlan(
+  old: PlanV2,
+  content: PlanV2Content,
+  snapshot: RequestSnapshot,
+  userId: number,
+  savedAt: string,
+): PlanV2 {
+  return {
+    ...old,
+    ...content,
+    tripRevision: snapshot.tripRevision,
+    status: "saved",
+    revision: old.revision + 1,
+    savedAt,
+    updatedBy: userId,
+    requestSnapshot: snapshot,
+  };
 }

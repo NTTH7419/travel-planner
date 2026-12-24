@@ -72,6 +72,7 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
       "003_accounts_groups_trips.sql",
       "004_planning.sql",
       "005_account_roles.sql",
+      "006_schedules.sql",
     ]);
     first = await importCatalog(db, dataDir);
   }, 60_000);
@@ -118,6 +119,7 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
       { name: "003_accounts_groups_trips.sql" },
       { name: "004_planning.sql" },
       { name: "005_account_roles.sql" },
+      { name: "006_schedules.sql" },
     ]);
   });
 
