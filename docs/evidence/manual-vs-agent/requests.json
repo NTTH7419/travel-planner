@@ -59,7 +59,7 @@
     "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
     "account": "Member 3",
     "first": "manual",
-    "trip": null,
+    "trip": 15,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -91,7 +91,7 @@
     "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
     "account": "Member 4",
     "first": "manual",
-    "trip": null,
+    "trip": 16,
     "agentPlan": null,
     "manualPlan": null
   },
@@ -139,7 +139,7 @@
     "budget": "PA3 test group: total 2000000, caps 300000 / 400000 / 500000 / none",
     "account": "Member 4",
     "first": "agent",
-    "trip": null,
+    "trip": 17,
     "agentPlan": null,
     "manualPlan": null
   },
