@@ -13,7 +13,8 @@
     "first": "agent",
     "trip": 8,
     "agentPlan": null,
-    "manualPlan": null
+    "manualPlan": null,
+    "agentTrip": 5
   },
   {
     "id": "r02",
@@ -26,7 +27,7 @@
     "startingPoint": "p014",
     "budget": 300000,
     "account": "Member 3",
-    "first": "manual",
+    "first": "agent",
     "trip": 9,
     "agentPlan": null,
     "manualPlan": null
@@ -42,7 +43,7 @@
     "startingPoint": "p017",
     "budget": 600000,
     "account": "Member 3",
-    "first": "agent",
+    "first": "manual",
     "trip": 10,
     "agentPlan": null,
     "manualPlan": null
