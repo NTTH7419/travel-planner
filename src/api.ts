@@ -17,6 +17,9 @@ import type { ReleaseStore } from "./places/release.store.js";
 import { planningRoutes } from "./plans/planning.routes.js";
 import { PlanningService } from "./plans/planning.service.js";
 import type { PlanningStore } from "./plans/planning.store.js";
+import { postRoutes } from "./posts/post.routes.js";
+import { PostService } from "./posts/post.service.js";
+import type { PostStore } from "./posts/post.store.js";
 import { profileRoutes } from "./profile/profile.routes.js";
 import { ProfileService } from "./profile/profile.service.js";
 import type { ProfileStore } from "./profile/profile.store.js";
@@ -27,14 +30,19 @@ import type { WeatherSource } from "./weather/weather.model.js";
 import { tripRoutes } from "./trips/trip.routes.js";
 import { TripService } from "./trips/trip.service.js";
 import type { TripStore } from "./trips/trip.store.js";
+import { visitRoutes } from "./visits/visit.routes.js";
+import { VisitService } from "./visits/visit.service.js";
+import type { VisitStore } from "./visits/visit.store.js";
 
 export interface ApiDeps {
   authenticate: Authenticate;
   releases: ReleaseStore;
   places: PlaceCatalogStore;
   profiles: ProfileStore;
+  posts: PostStore;
   groups: GroupStore;
   trips: TripStore;
+  visits: VisitStore;
   now: () => Date;
   publicOrigin: string;
   // Runs, proposals and PA#3 plans. Left out, the routes are not registered.
@@ -59,15 +67,26 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     authenticate,
     service: new ProfileService(deps.profiles, deps.releases),
   });
+  app.register(postRoutes, {
+    prefix,
+    authenticate,
+    service: new PostService(deps.posts, deps.profiles, deps.now),
+  });
   app.register(groupRoutes, {
     prefix,
     authenticate,
     service: new GroupService(deps),
   });
+  const placeService = new PlaceService(deps.places);
   app.register(placeRoutes, {
     prefix,
     authenticate,
-    service: new PlaceService(deps.places),
+    service: placeService,
+  });
+  app.register(visitRoutes, {
+    prefix,
+    authenticate,
+    service: new VisitService(deps.visits, placeService, deps.now),
   });
   const tripService = new TripService(deps);
   app.register(tripRoutes, { prefix, authenticate, service: tripService });

@@ -309,4 +309,51 @@ describe("Places API on PostgreSQL", () => {
       await restarted.close();
     }
   });
+
+  it("keeps check-ins, reviews and bookmarks scoped to their dataset", async () => {
+    const headers = {
+      authorization: "Bearer user-1",
+      "content-type": "application/json",
+    };
+    const within = (action: string, datasetVersionId: number) =>
+      `/v1/me/places/p001${action}?datasetVersionId=${datasetVersionId}`;
+    expect(
+      (
+        await app.inject({
+          method: "PUT",
+          url: within("/check-in", first),
+          headers,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: "PUT",
+          url: within("/want-to-go", first),
+          headers,
+        })
+      ).statusCode,
+    ).toBe(204);
+    const review = await app.inject({
+      method: "PUT",
+      url: within("/review", second),
+      headers,
+      payload: { stars: 5 },
+    });
+    expect(review.statusCode).toBe(409);
+    expect(review.headers["content-type"]).toContain(
+      "application/problem+json",
+    );
+    expect(review.json().type).toBe(PROBLEM_TYPE_BASE + "check-in-required");
+    expect(
+      (await app.inject({ url: within("", second), headers })).json(),
+    ).toEqual({
+      datasetVersionId: second,
+      checkedInAt: null,
+      wantToGo: false,
+      myStars: null,
+      rating: { count: 0, averageStars: null },
+    });
+  });
 });

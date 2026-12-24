@@ -23,10 +23,12 @@ import { PostgresPlaceCatalog } from "./places/place-catalog.postgres.js";
 import { PostgresReleaseStore } from "./places/release.postgres.js";
 import { publishedCatalog } from "./places/published-catalog.js";
 import { PostgresPlanningStore } from "./plans/planning.postgres.js";
+import { PostgresPostStore } from "./posts/post.postgres.js";
 import { PostgresProfileStore } from "./profile/profile.postgres.js";
 import { PostgresReportStore } from "./reports/report.postgres.js";
 import { createHttpApp, type HttpOptions } from "./shared/http.js";
 import { PostgresTripStore } from "./trips/trip.postgres.js";
+import { PostgresVisitStore } from "./visits/visit.postgres.js";
 import { openMeteoWeather } from "./weather/weather.open-meteo.js";
 
 // Public values, so a deployment needs no setting for them.
@@ -79,6 +81,8 @@ export function createDeployedApp(
     releases: new PostgresReleaseStore(database),
     places: new PostgresPlaceCatalog(database),
     profiles,
+    visits: new PostgresVisitStore(database),
+    posts: new PostgresPostStore(database),
     groups: new PostgresGroupStore(database),
     trips: new PostgresTripStore(database),
     now,

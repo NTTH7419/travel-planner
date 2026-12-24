@@ -11,8 +11,11 @@ export default [
   route("ops", "routes/ops.tsx"),
   layout("routes/signed-in.tsx", [
     index("routes/home.tsx"),
+    route("posts", "routes/posts.tsx"),
+    route("posts/:postId", "routes/post.tsx"),
     route("places", "routes/places.tsx"),
     route("places/:placeId", "routes/place.tsx"),
+    route("your-places", "routes/your-places.tsx"),
     route("profile", "routes/profile.tsx"),
     route("join", "routes/join.tsx"),
     route("groups/:groupId", "routes/group.tsx"),
