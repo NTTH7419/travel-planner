@@ -2,8 +2,9 @@
 //   npm run compare:modes
 //
 // requests.json names the two plans of each request; events.jsonl holds the
-// lines of GET /v2/plans/{id}/events for all of them, unchanged. Stops with an
-// error when a plan or an event is missing.
+// lines of GET /v2/plans/{id}/events for all of them, unchanged. A request
+// without both plans is listed as not measured; a named plan whose events are
+// missing stops the script.
 
 import { readFileSync } from "node:fs";
 import {
@@ -38,7 +39,10 @@ function measure(request: Request, mode: "agent" | "manual") {
   }
 }
 
-const rows = requests.map((request) => {
+const measured = requests.filter(
+  ({ agentPlan, manualPlan }) => agentPlan !== null && manualPlan !== null,
+);
+const rows = measured.map((request) => {
   const agent = measure(request, "agent");
   const manual = measure(request, "manual");
   const opened = (id: number) => Date.parse(eventsOfPlan(id, events)[0]!.at);
@@ -67,8 +71,12 @@ for (const { request, agent, manual, ratio } of rows) {
   console.log(`| ${cells.join(" | ")} |`);
 }
 
+const missing = requests.filter((request) => !measured.includes(request));
+console.log(
+  `\nMeasured in both modes: ${measured.length} of ${requests.length}. Not measured: ${missing.map(({ id }) => id).join(", ") || "none"}`,
+);
 const middle = median(rows.map(({ ratio }) => ratio));
-console.log(`\nMedian of agent ÷ manual: ${middle.toFixed(3)}`);
+console.log(`Median of agent ÷ manual: ${middle.toFixed(3)}`);
 console.log(`At most half: ${middle <= 0.5 ? "met" : "missed"}`);
 const lost = rows.filter(
   ({ agent, manual, ratio }) => ratio > 1 || agent.edits > manual.edits,
