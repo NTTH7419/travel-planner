@@ -13,7 +13,7 @@ The browser signs in with Supabase Auth and sends its access token as
 The server verifies the token and maps its subject to a numeric user ID. The
 first valid request from a new subject creates the user.
 
-The fixed tokens `user-1` to `user-3` exist only in `createApp()`'s default
+The fixed tokens `user-1` to `user-5` exist only in `createApp()`'s default
 test setup. The deployment must refuse them with `401`.
 
 ## 2. Resource
@@ -86,3 +86,24 @@ catalog, as release 1.
 | `user-1` | 1    | Member 1      | `["history", "cafe"]` | `["p001"]`        |
 | `user-2` | 2    | Member 2      | `["food"]`            | `[]`              |
 | `user-3` | 3    | Member 3      | `[]`                  | `[]`              |
+| `user-4` | 4    | Business      | `[]`                  | `[]`              |
+| `user-5` | 5    | Admin         | `[]`                  | `[]`              |
+
+## 6. Account roles (PA#5 B1)
+
+Posts and moderation need a trusted account role independent of group
+ownership. To preserve the PA#3 profile response, the web reads the role
+from a separate resource. `GET /v1/me/role` returns 200, application/json,
+with exactly one field, for example `{"role":"member"}`. Missing or invalid
+bearer credentials receive the same 401 problem as GET /v1/me.
+
+The server looks up the authenticated user's account role in PostgreSQL.
+Existing and newly registered accounts are members unless provisioned as
+`business` or `admin` by the database operator. The API login has read-only
+access to role assignments. Profile PATCH keeps its existing unknown-field
+semantics for `role`. No HTTP endpoint assigns roles. Group ownership and
+ops access remain separate permissions. Roles are never part of tool inputs.
+
+In the isolated test fixtures users 1–3 are members, user 4 is business
+and user 5 is admin. Production uses dedicated Supabase marking accounts.
+Migration 005_account_roles.sql follows 004_planning.sql.

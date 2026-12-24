@@ -11,6 +11,12 @@ export interface ProfileControllerDeps {
 export class ProfileController {
   constructor(private readonly deps: ProfileControllerDeps) {}
 
+  role = async (request: FastifyRequest) => {
+    return this.deps.service.role(
+      await requireUser(request, this.deps.authenticate),
+    );
+  };
+
   get = async (request: FastifyRequest) => {
     const userId = await requireUser(request, this.deps.authenticate);
     return this.deps.service.get(userId);
