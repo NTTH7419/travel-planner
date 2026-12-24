@@ -138,6 +138,42 @@ async function planOnTheWeb() {
 }
 
 describe("what the model is sent, over a whole web run", () => {
+  it("keeps both pending and approved community content out of the prompts", async () => {
+    const pending = "INTERNAL_PROMOTION_PA5_SENTINEL";
+    const approved = "PUBLISHED_PROMOTION_PA5_SENTINEL";
+    await ok(
+      call("user-4", "POST", "/v1/posts", {
+        kind: "promotional",
+        text: pending,
+      }),
+      201,
+    );
+    const post = await ok(
+      call("user-4", "POST", "/v1/posts", {
+        kind: "promotional",
+        text: approved,
+      }),
+      201,
+    );
+    await ok(
+      app.inject({
+        method: "PUT",
+        url: `/v1/posts/${post.id}/approval`,
+        headers: { authorization: "Bearer user-5" },
+      }),
+      200,
+    );
+    await ok(
+      call(OWNER, "POST", `/v1/posts/${post.id}/comments`, {
+        text: "POST_COMMENT_PA5_SENTINEL",
+      }),
+      201,
+    );
+    const prompts = JSON.stringify(await planOnTheWeb());
+    for (const text of [pending, approved, "POST_COMMENT_PA5_SENTINEL"])
+      expect(prompts).not.toContain(text);
+  });
+
   it("passes a check-in as a visited ID and keeps the review out of the prompts", async () => {
     await ok(call(OWNER, "PUT", "/v1/me/places/p002/check-in"), 200);
     await ok(

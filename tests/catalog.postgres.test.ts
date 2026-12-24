@@ -75,6 +75,7 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
       "006_schedules.sql",
       "007_commons_place_photos.sql",
       "008_your_places.sql",
+      "009_community_posts.sql",
     ]);
     first = await importCatalog(db, dataDir);
   }, 60_000);
@@ -124,6 +125,7 @@ describe("PostgreSQL catalog migrations and import (disposable embedded PostgreS
       { name: "006_schedules.sql" },
       { name: "007_commons_place_photos.sql" },
       { name: "008_your_places.sql" },
+      { name: "009_community_posts.sql" },
     ]);
   });
 

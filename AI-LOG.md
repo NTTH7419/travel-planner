@@ -516,3 +516,14 @@
 - **Implementation:** PA3 declared visits remain readable. A check-in adds a dated visit to the profile and map, and the database requires that account's check-in in the same dataset before it will store a rating. Ratings are one to five stars and editable by their author. The agent receives the visited ID through its existing profile data, with review data excluded.
 - **Deployment:** apply migration 008 using the operator connection before deploying B3. Check bookmarking, repeat check-in, the visit map and the rating form with a marking account.
 - **Verification:** the four HTTP contract cases failed before the implementation. They run through both the isolated app and the deployment stores on embedded PostgreSQL.
+
+## 2026-12-24 — PA#5 B4 community posts
+
+- **Tool:** Codex.
+- **Asked for:** continue to the next Role B task after B3.
+- **Kept:** None.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation:** the bearer account role controls moment creation, promotional creation and approval. The feed and direct routes use the same visibility rule. Pending promotions return the same problem as missing posts to unrelated accounts before validating an interaction. The isolated post store is outside the planning context.
+- **Verification:** the HTTP contract cases failed before implementation. The in-memory suite, the deployed-store suite on embedded PostgreSQL and a web run using a fake model passed 11 targeted tests. The existing promotional-post guardrail suite is unchanged.
+- **Deployment:** apply migration 009 after B3 migration 008. Then use the marking business and admin accounts for the pending and approval checks.
