@@ -13,6 +13,7 @@ export default [
     index("routes/home.tsx"),
     route("places", "routes/places.tsx"),
     route("places/:placeId", "routes/place.tsx"),
+    route("your-places", "routes/your-places.tsx"),
     route("profile", "routes/profile.tsx"),
     route("join", "routes/join.tsx"),
     route("groups/:groupId", "routes/group.tsx"),

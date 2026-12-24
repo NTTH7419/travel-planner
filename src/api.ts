@@ -24,6 +24,9 @@ import type { WeatherSource } from "./weather/weather.model.js";
 import { tripRoutes } from "./trips/trip.routes.js";
 import { TripService } from "./trips/trip.service.js";
 import type { TripStore } from "./trips/trip.store.js";
+import { visitRoutes } from "./visits/visit.routes.js";
+import { VisitService } from "./visits/visit.service.js";
+import type { VisitStore } from "./visits/visit.store.js";
 
 export interface ApiDeps {
   authenticate: Authenticate;
@@ -32,6 +35,7 @@ export interface ApiDeps {
   profiles: ProfileStore;
   groups: GroupStore;
   trips: TripStore;
+  visits: VisitStore;
   now: () => Date;
   publicOrigin: string;
   // Runs, proposals and PA#3 plans. Left out, the routes are not registered.
@@ -60,10 +64,16 @@ export function registerApi(app: FastifyInstance, deps: ApiDeps): void {
     authenticate,
     service: new GroupService(deps),
   });
+  const placeService = new PlaceService(deps.places);
   app.register(placeRoutes, {
     prefix,
     authenticate,
-    service: new PlaceService(deps.places),
+    service: placeService,
+  });
+  app.register(visitRoutes, {
+    prefix,
+    authenticate,
+    service: new VisitService(deps.visits, placeService, deps.now),
   });
   const tripService = new TripService(deps);
   app.register(tripRoutes, { prefix, authenticate, service: tripService });

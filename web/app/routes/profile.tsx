@@ -1,15 +1,16 @@
-import { Form } from "react-router";
+import { Form, Link } from "react-router";
 import places from "virtual:place-names";
-import { api, load, submit, type Profile } from "../api";
+import { api, load, submit, type Profile, type YourPlaces } from "../api";
 import { Problem } from "../components/problem";
 import type { Route } from "./+types/profile";
 
 export async function clientLoader() {
-  const [profile, account] = await Promise.all([
+  const [profile, account, yourPlaces] = await Promise.all([
     load<Profile>("/v1/me"),
     load<{ role: "member" | "business" | "admin" }>("/v1/me/role"),
+    load<YourPlaces>("/v1/me/places"),
   ]);
-  return { ...profile, role: account.role };
+  return { ...profile, role: account.role, checkIns: yourPlaces.checkIns };
 }
 
 export async function clientAction({ request }: Route.ClientActionArgs) {
@@ -32,6 +33,7 @@ export default function ProfilePage({
   actionData,
 }: Route.ComponentProps) {
   const visited = new Set(loaderData.visitedPlaceIds);
+  const checkIns = new Set(loaderData.checkIns.map((place) => place.id));
   return (
     <>
       <h1>Your profile</h1>
@@ -56,6 +58,10 @@ export default function ProfilePage({
         </label>
         <details>
           <summary>Places you have visited ({visited.size})</summary>
+          <p>
+            Check-ins are managed under{" "}
+            <Link to="/your-places">Your places</Link>.
+          </p>
           <div className="choices">
             {places.map((place) => (
               <label key={place.id} className="choice">
@@ -64,6 +70,7 @@ export default function ProfilePage({
                   name="visited"
                   value={place.id}
                   defaultChecked={visited.has(place.id)}
+                  disabled={checkIns.has(place.id)}
                 />
                 {place.name}
               </label>

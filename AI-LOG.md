@@ -496,3 +496,14 @@
 - **Implementation:** the separate photo import uses the verified catalog bytes and the existing versioned photo table. The published metadata yields 195 distinct Commons photos across 84 places before accounting for existing galleries. The source and license links are included with the credit. An unavailable image displays the category illustration.
 - **Verification:** the Commons file page and image response for the first `p001` photo were checked. Lint, format, types, build, catalog checks and 191 targeted tests passed locally. The full Windows suite still reports existing PA4 path and timing failures. Production photo import and the live two-account write and reload checks are pending.
 - **Review:** the previous deployment could read `place_photos` immediately after a pre-merge import and show text-only credits. Migration 007 adds a separate Commons photo table. The import leaves legacy galleries untouched, and the new API reads the new table for the frontend with source and license links.
+
+## 2026-12-24 — PA#5 B3 bookmarks, check-ins and reviews
+
+- **Tool:** Codex.
+- **Asked for:** implement B3 on `pa5/b3-your-places` with the contract first, verify the four required checks and open a separate PR.
+- **Kept:** None.
+- **Changed:** None.
+- **Rejected:** None.
+- **Implementation:** PA3 declared visits remain readable. A check-in adds a dated visit to the profile and map, and the database requires that account's check-in in the same dataset before it will store a rating. Ratings are one to five stars and editable by their author. The agent receives the visited ID through its existing profile data, with review data excluded.
+- **Deployment:** apply migration 008 using the operator connection before deploying B3. Check bookmarking, repeat check-in, the visit map and the rating form with a marking account.
+- **Verification:** the four HTTP contract cases failed before the implementation. They run through both the isolated app and the deployment stores on embedded PostgreSQL.

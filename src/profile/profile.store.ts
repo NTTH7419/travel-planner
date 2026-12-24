@@ -1,6 +1,7 @@
 // Storage behind profiles, with the in-memory version for tests.
 
 import type { AccountRole, Profile, ProfileChange } from "./profile.model.js";
+import type { VisitStore } from "../visits/visit.store.js";
 
 export interface ProfileStore {
   roleOf(userId: number): Promise<AccountRole>;
@@ -19,6 +20,7 @@ export class MemoryProfileStore implements ProfileStore {
   constructor(
     profiles: readonly Profile[],
     private readonly roles: ReadonlyMap<number, AccountRole> = new Map(),
+    private readonly visits?: Pick<VisitStore, "checkIns">,
   ) {
     this.profiles = new Map(profiles.map((profile) => [profile.id, profile]));
   }
@@ -31,25 +33,32 @@ export class MemoryProfileStore implements ProfileStore {
     return Promise.resolve(this.roles.get(userId) ?? "member");
   }
 
-  find(userId: number): Promise<Profile | undefined> {
-    return Promise.resolve(this.profiles.get(userId));
+  async find(userId: number, releaseId: number): Promise<Profile | undefined> {
+    const profile = this.profiles.get(userId);
+    if (!profile || !this.visits) return profile;
+    const checkIns = await this.visits.checkIns(userId, releaseId);
+    const visitedPlaceIds = new Set(profile.visitedPlaceIds);
+    for (const checkIn of checkIns) visitedPlaceIds.add(checkIn.placeId);
+    return { ...profile, visitedPlaceIds: [...visitedPlaceIds] };
   }
 
   async update(
     userId: number,
-    _releaseId: number,
+    releaseId: number,
     change: ProfileChange,
   ): Promise<Profile> {
     const current = this.profiles.get(userId);
     if (!current) throw new Error("The user does not exist");
     const next = { ...current, ...change };
     this.profiles.set(userId, next);
-    return Promise.resolve(next);
+    return (await this.find(userId, releaseId))!;
   }
 }
 
 // docs/contract/profile.md, section 5.
-export function seedProfiles(): MemoryProfileStore {
+export function seedProfiles(
+  visits?: Pick<VisitStore, "checkIns">,
+): MemoryProfileStore {
   return new MemoryProfileStore(
     [
       {
@@ -72,5 +81,6 @@ export function seedProfiles(): MemoryProfileStore {
       [4, "business"],
       [5, "admin"],
     ]),
+    visits,
   );
 }
