@@ -287,3 +287,17 @@ export interface PlanEvent {
   planId: number | null;
   payload: Record<string, unknown>;
 }
+
+export interface Report {
+  id: number;
+  planId: number;
+  planRevision: number;
+  stop: number;
+  placeId: string;
+  startsAt: string;
+  reason: "closed" | "wrong-price" | "too-far" | "not-a-fit";
+  note: string | null;
+  reporterId: number;
+  createdAt: string;
+  runId: number | null;
+}

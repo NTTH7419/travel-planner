@@ -23,6 +23,7 @@ export const PROBLEMS = {
   "proposal-confirmed": { status: 409, title: "Proposal already confirmed" },
   "proposal-not-confirmed": { status: 409, title: "Proposal not confirmed" },
   "stale-context": { status: 409, title: "Planning context changed" },
+  "plan-not-saved": { status: 409, title: "Plan not saved yet" },
   "revision-conflict": {
     status: 409,
     title: "Schedule changed by someone else",

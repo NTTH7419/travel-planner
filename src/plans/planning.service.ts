@@ -76,6 +76,13 @@ export interface PlanningServiceDeps {
   opsViewerIds: ReadonlySet<number>; // may read every plan's events
 }
 
+export interface ReportNotice {
+  readonly reportId: number;
+  readonly planRevision: number;
+  readonly stop: number; // index in the plan's stops
+  readonly reason: string;
+}
+
 export interface SaveCommand {
   readonly userId: number;
   readonly planId: number | undefined;
@@ -214,6 +221,31 @@ export class PlanningService {
     if (!plan) throw noSuchPlan();
     const { run } = await this.sourceOf(plan);
     return { items: await planning.planEventsOf(plan.id, run?.id ?? null) };
+  }
+
+  // What a report on this plan is filed under: its group and its run.
+  async originOf(plan: PlanV2) {
+    const { identity, run } = await this.sourceOf(plan);
+    return { groupId: identity.groupId, runId: run?.id ?? null };
+  }
+
+  // Puts a stored report in the run's log and among the plan's events. Never
+  // its note: free text may hold a name.
+  async noteReport(plan: PlanV2, report: ReportNotice) {
+    const { reportId, planRevision, stop, reason } = report;
+    const { run } = await this.sourceOf(plan);
+    if (run) {
+      await this.note(run, "problem-reported", {
+        planId: plan.id,
+        detail: `Report ${reportId}: stop ${stop + 1} of revision ${planRevision}, ${reason}`,
+      });
+    }
+    await this.notePlan({
+      type: "problem-reported",
+      runId: run?.id ?? null,
+      planId: plan.id,
+      payload: { reportId, planRevision, stop, reason },
+    });
   }
 
   async startRun(userId: number, tripId: number | undefined) {
@@ -599,7 +631,7 @@ function keyReused(): ProblemError {
   );
 }
 
-function revisionConflict(): ProblemError {
+export function revisionConflict(): ProblemError {
   return new ProblemError(
     "revision-conflict",
     "Someone else saved this schedule after you opened it",
