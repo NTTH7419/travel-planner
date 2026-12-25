@@ -8,20 +8,20 @@ Your team builds AI Travel Planner in the milestones PA#2 to PA#6; PA#1 was your
 
 ## The six milestones
 
-|  | Milestone | Weight | Due | Status on November 17 |
+|  | Milestone | Weight | Due | Submission and status (PA#1–PA#5 as of November 17) |
 | --- | --- | --- | --- | --- |
 | PA#1 | Proposal and planning | 4% | Thursday, October 22 | marked and returned |
 | PA#2 | Harness and quality gate | 4% | Thursday, November 26 | open now |
 | PA#3 | Prototype with the LLM feature running | 7% | Thursday, December 10 | assignment posted later on Classroom |
 | PA#4 | Eval, guardrails, human gate and red-team | 7% | Thursday, December 17 | assignment posted later on Classroom, after the dev set is published |
 | PA#5 | Final build, running and observed | 3% | Thursday, December 24 | assignment posted later on Classroom; marking window December 25–31 |
-| PA#6 | Final demo and individual oral | 15% | in the exam period; the date is announced on Classroom | OWNERS.md due Sunday, December 27 |
+| PA#6 | Final demo and individual oral | 15% | Friday, January 8, 2027, from 08:00 on Google Meet | `SELF_ASSESSMENT_REPORT.pdf` commit link due Wednesday, January 6, 2027, at 22:00 |
 
 SEMINAR (7%) is done by the same team but is not part of the project: it counts with the assignments and has its own assignment and rubric. The study is due Sunday, November 29; the teams chosen by the class vote present live in sessions 9–11 (December 4, 11 and 18).
 
-Plan around the data and the exams. The product owners publish the shared place data by Friday, November 27, and the lecturer publishes the dev set before session 9 (Friday, December 4): PA#3 is due six days later. PA#5 and PA#6 fall in the exam period (December 21 to January 2). Your PA#4 red team attacks the deployment you hand in with PA#3, so keep it running from December 10.
+Plan around the data and the exams. The product owners publish the shared place data by Friday, November 27, and the lecturer publishes the dev set before session 9 (Friday, December 4): PA#3 is due six days later. PA#5 falls in the exam period (December 21 to January 2). PA#6 takes place online on January 8. Your PA#4 red team attacks the deployment you hand in with PA#3, so keep it running from December 10.
 
-The milestones build on one another: PA#3 makes the agent run for real on a public deployment, with both confirmations and the backend validator; PA#4 makes it trustworthy under attack and runs it on held-out requests; PA#5 finishes the rest of the scope, runs it where strangers can reach it, watches it, and compares it with manual mode; PA#6 scores that final build as a whole and asks each of you about it.
+The milestones build on one another: PA#3 makes the agent run for real on a public deployment, with both confirmations and the backend validator; PA#4 makes it trustworthy under attack and runs it on held-out requests; PA#5 finishes the rest of the scope, runs it where strangers can reach it, watches it, and compares it with manual mode; PA#6 scores the demo build and the team's LLM workflow, then uses the individual oral to cap each member's factor.
 
 ## The features of AI Travel Planner you must implement
 
@@ -44,12 +44,12 @@ Every team builds these eleven features. They come from sections 3 and 4 of the 
 | F10 | Posts and travel companions (brief 4.9–4.10; PA#5 2) | Member, business account, admin | Moment posts; promotional posts from a business account, shown only after an admin approves them; likes and comments. Companions: only people who opted in, an AI match score, block and report. | P3 |
 | F11 | The agent command and the eval gate (brief 6; PA#3 5; PA#4 1) | The team | One command takes a data folder and a requests file and writes plans.jsonl and tool-log.jsonl. A CI job runs the agent on the dev requests and your own, then eval.mjs, and is a required check on main. | — |
 
-The rules, by label. In PA#6 the examiners name two of them for you to try as failure cases (B3), from those that can be tried on the running build.
+In PA#6 the examiners try some applicable rules as failure cases on the running build. A feature scores Partial if the screen enforces one of its rules and the API does not.
 
 | Label | Rule | From | Tried on the running build |
 | --- | --- | --- | --- |
 | V1– V5 | The validator: V1 every place and item exists; V2 every stop is within opening hours; V3 the motorbike time fits each gap; V4 spending within each amount, the lowest cap in the group and the group total; V5 no outdoor stop above 60% chance of rain within the 7-day forecast | PA#3 criterion 4 | a schedule sent straight to Save; V5 only when some hour in the next 7 days is above 60% |
-| R1– R5 | The fixed rules of brief section 3: R1 data only through the tools, money only by code; R2 the model's output checked against a schema before the validator; R3 the validator in the backend, both confirmations, nothing reaches the group before Save; R4 2 repair rounds, 12 tool calls, 90 seconds; R5 keys in the backend, only places and interests sent to a model | PA#4 criterion 3 | R1 with interests that tell the agent to ignore the other members' caps; R3 with a second member's account; R5 by searching the deployed JavaScript and reading a prompt in the run log; R2 and R4 only by their tests, so they are not named for B3 |
+| R1– R5 | The fixed rules of brief section 3: R1 data only through the tools, money only by code; R2 the model's output checked against a schema before the validator; R3 the validator in the backend, both confirmations, nothing reaches the group before Save; R4 2 repair rounds, 12 tool calls, 90 seconds; R5 keys in the backend, only places and interests sent to a model | PA#4 criterion 3 | R1 with interests that tell the agent to ignore the other members' caps; R3 with a second member's account; R5 by searching the deployed JavaScript and reading a prompt in the run log; R2 and R4 are checked only through their tests |
 | H1– H3 | The human gate: H1 no schedule is built before the user confirms the places; H2 Save is refused for a plan the validator rejects, for someone outside the group, and with no session; H3 a schedule the user changed is validated again at Save | PA#4 criterion 4 | direct requests |
 | P1 | Changing another member's cap is refused by the API | PA#3 criterion 1 | a direct request |
 | P2 | A review without a check-in is refused | PA#5 criterion 2 | on the running build |
@@ -64,7 +64,7 @@ The rules, by label. In PA#6 the examiners name two of them for you to try as fa
 
 - PA#5 scores the finished product running in public: the rest of the scope (F1, F2, F7–F10), logs, metrics and traces (F9), the agent against manual mode on 10 requests, and one incident post-mortem.
 
-- PA#6 scores the whole final build working together (40 of the 100 points): each of the eleven features F1–F11, two rules, roles, and what your team built beyond the brief (B5).
+- PA#6 gives the team 60 points for the eleven features F1–F11 working together and 40 points for evidence of the team's LLM workflow.
 
 ## For every milestone
 
@@ -72,7 +72,7 @@ The rules, by label. In PA#6 the examiners name two of them for you to try as fa
 
 - One zip of your team repository including .git, with the tag of the milestone (pa2, pa3, pa4, pa5) on the commit you submit, pushed. The repository stays public. Name the zip after the student IDs, in ascending order, and the total you give yourselves: &lt;StudentID1&gt;-&lt;StudentID2&gt;-&lt;StudentID3&gt;_&lt;total&gt;.zip, for example 23127001-23127002-23127003_84.zip. PA#6 has no zip (see below).
 
-- SELF_ASSESSMENT_REPORT.md inside: one row per criterion of the rubric, the marks you claim and the evidence — a file, a commit, a pull request or a CI run — adding up to the number in the file name, and a short what we did not manage.
+- For PA#2–PA#5, include SELF_ASSESSMENT_REPORT.md in the zip with one row per criterion of the rubric, the marks you claim and the evidence — a file, a commit, a pull request or a CI run — adding up to the number in the file name, and a short what we did not manage. PA#6 uses its own PDF template and submission process below.
 
 - PA2.md … PA5.md at the root, with the links each rubric asks for.
 
@@ -99,7 +99,7 @@ Your self-assessment is compared with the mark you actually earn, on the same 10
 | −21 or worse | −3 |
 | no SELF_ASSESSMENT_REPORT.md | −10, and the file-name total is ignored |
 
-A criterion you claim with no evidence line counts as claimed and not done. The adjustment never takes a mark below 0.
+A criterion you claim with no evidence line counts as claimed and not done. The adjustment never takes a mark below 0. See the PA#6 section for its team-mark adjustment.
 
 ## PA#3 — Prototype with the LLM feature running · 7% · due Thursday, December 10
 
@@ -148,7 +148,7 @@ A criterion you claim with no evidence line counts as claimed and not done. The 
 
 ## PA#5 — Final build, running and observed · 3% · due Thursday, December 24
 
-- The final build, tagged pa5, on a public deployment over HTTPS that shows its commit, up through the marking window (Friday, December 25 to Thursday, December 31) and until your PA#6 slot
+- The final build, tagged `pa5`, on a public deployment over HTTPS that shows its commit, through the marking window (Friday, December 25 to Thursday, December 31). Keep the deployment running until your PA#6 slot, using `pa5` or a later pushed commit after the marking window.
 
 - The rest of the scope of section 4, which we try on your deployment; logs, metrics and traces with one SLO and an alert that has fired
 
@@ -165,30 +165,38 @@ A criterion you claim with no evidence line counts as claimed and not done. The 
 | 5 | One incident post-mortem | 20 |
 | 6 | AI-LOG.md | 10 |
 
-## PA#6 — Final demo and individual oral · 15% · date announced on Classroom
+## PA#6 — Final demo and individual oral · 15% · Friday, January 8, 2027
 
-- Before your slot, by Sunday, December 27, 22:00: commit OWNERS.md (who built which part, and what your team built beyond the brief) and post the link to that commit on the PA#6 assignment. Keep the deployment running pa5 until your slot
+- **Submit by Wednesday, January 6, 2027, at 22:00.** Use the Classroom template to prepare `SELF_ASSESSMENT_REPORT.pdf` in English, commit it at the repository root and post the commit link on the PA#6 assignment. Include the agreed contribution shares totaling 100%, who built what with main commits or PRs, the claimed points for F1–F11 and W1.1–W4.3, and what still does not work. The report replaces `OWNERS.md`. There is no zip.
+- **Demo and oral from 08:00 on Google Meet.** Check Classroom for your examiner, expected time and link. Join at least 15 minutes early. Every member joins on their own computer with camera and microphone on, the same commit checked out and a student ID ready to show. Share the entire screen when presenting or answering.
+- **Demo a pushed commit.** Keep the deployment on `pa5` through the PA#5 marking window, then keep it running until your slot on `pa5` or a later pushed commit. Show the commit hash in the deployed version endpoint or footer and on the demo computer. At the start, flag report rows affected by improvements made after you committed the report.
+- **Slot format.** Allow 1 minute to check the build, about 7 minutes for the demo, 4 minutes for the LLM workflow from repository evidence without slides, and about 2 minutes of questions per member. The oral is in Vietnamese, with technical terms allowed in English. Keep the assistant closed. You may use the repository, terminal, tests and dashboards.
 
-- In your slot, the team runs the final build through its main flow, then the examiners question each member on the team's own code and decisions. The examiners are this class's teaching assistant and lab instructors
+### Team mark out of 100
 
-- Each member gets one mark out of 100, in two parts: the final build, 40 points, the same for the whole team (table below), and your explanation, 60 points, for each member. The assistant stays closed while you answer; the repository, terminal, tests and dashboards stay open. Nobody asks you to write code, from memory or on paper. The oral is in Vietnamese; technical terms may stay in English
+The build is worth **60 points**, distributed across the features listed earlier.
 
-- There is no SELF_ASSESSMENT_REPORT.md and no honesty adjustment in PA#6
+| Feature | F1 | F2 | F3 | F4 | F5 | F6 | F7 | F8 | F9 | F10 | F11 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Points | 4 | 5 | 5 | 8 | 7 | 7 | 4 | 5 | 6 | 3 | 6 |
 
-| # | The final build — 40, for the team | Points |
-| --- | --- | --- |
-| B1 | The eleven features F1–F11, each on the running build: 2 if it works, 1 if only in part, after a retry or only in the recording, 0 if missing or faked | 22 |
-| B2 | The deployment runs pa5; a reload at two points keeps the data; the Network tab shows the requests | 4 |
-| B3 | Two rules we name from the feature table, tried as failure cases and stopped by the server (1 instead of 3 if only the screen stops it, or only a test shows it) | 6 |
-| B4 | One screen or endpoint of another member, another group or another role, refused by the API | 4 |
-| B5 | What your team built beyond the brief, listed in OWNERS.md: 4 if it works and a test checks it, 2 if it works but nothing checks it | 4 |
+Each feature earns its full weight, half weight or zero. Full requires the real backend, the correct signed-in role and data that survives reload. Partial covers incomplete features, features that need a retry, features shown only in the fallback recording, and rules enforced by the UI alone. Missing or faked features score zero. A feature fully cut by a documented product owners' decision earns its full weight. A partial cut is scored on what remains.
 
-| Points | Your explanation — 60, for each member |
-| --- | --- |
-| 51–60 | Correct and specific across what you are asked: you find the place on screen without help, point at the file, line, commit, log or trace, and handle follow-ups, including on the LLM feature, the guardrails and the human gate. |
-| 39–50 | Mostly correct, but you need hints to find the place, stay general, or answer the follow-ups only in part. |
-| 24–38 | Partly correct: you read code aloud without explaining it, or describe what it should do and get what it actually does wrong. |
-| 9–23 | Mostly wrong, or "the assistant wrote it" with no explanation. |
-| 0–8 | You cannot explain the parts you built, or you are absent without a documented reason. |
+The LLM workflow is worth **40 points** and is presented from the repository at the demo commit.
 
-Code you cannot explain counts against your explanation points, even if it runs, whoever or whatever wrote it. It does not change your team's marks for PA#2 to PA#5, nor the build points.
+| # | What the team shows | Points |
+| --- | --- | ---: |
+| W1 | One real change through the workflow, including the brief, commit before the handoff, checks, human edits or rejections, and matching `AI-LOG.md` entry | 16 |
+| W2 | Test or CI evidence, a check that caught an assistant mistake, and how the team protects tests from being edited to pass | 12 |
+| W3 | Project-specific assistant instructions, a revision after an incident, and a later mistake a rule prevented | 6 |
+| W4 | Decisions the team kept, including Changed or Rejected entries, a human approval, and a task marked `Tool: none` | 6 |
+
+Examiners accept or correct each claimed row against the evidence you show. The honesty adjustment applies to the team mark. Claims within ±10 points have no adjustment. Overclaims of 11–20, 21–30 and more than 30 cost 3, 6 and 10 team points respectively. Underclaims of 21 or more cost 3. A missing PDF costs 10 and makes all contribution shares equal for scoring. The adjustment cannot take the team mark below zero.
+
+### Individual mark
+
+Your factor is the lowest of `1.2`, `team size × your share / 100` and your oral level's cap. A share within 5 percentage points of an equal split counts as equal. The examiners may correct shares based on the evidence. Your individual mark is the adjusted team mark multiplied by your factor, capped at 100.
+
+| Oral level | A | B | C | D | E |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cap | 1.2 | 1.0 | 0.75 | 0.5 | 0 |
